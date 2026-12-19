@@ -53,7 +53,8 @@ const IC = {
   ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
   eyeoff: '<path d="M9.9 4.2A10 10 0 0 1 12 4c7 0 10 8 10 8a13 13 0 0 1-1.7 2.7M6.6 6.6A13 13 0 0 0 2 12s3 8 10 8a10 10 0 0 0 5.4-1.6M2 2l20 20"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/>',
   refresh: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
-  dash: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>'
+  dash: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+  star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>'
 };
 const ico = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const TYPES = { real_estate: { table: 'real_estates', label: 'عقارات', one: 'عقار', icon: 'building' }, car: { table: 'cars', label: 'سيارات', one: 'سيارة', icon: 'car' } };
@@ -552,6 +553,7 @@ async function fetchType(type) {
 async function loadAll() {
   const [a, b] = await Promise.all([fetchType('real_estate'), fetchType('car')]);
   S.items = { real_estate: a, car: b };
+  await loadAllRatingSummaries();
 }
 async function loadFavs() {
   S.favs = new Set();
@@ -667,7 +669,9 @@ function specs(it) {
   if (it.type === 'car') return [it.year && ['cal', it.year], it.mileage != null && ['gauge', fmt(it.mileage) + ' كم'], it.transmission && ['gear', L.trans[it.transmission]]];
   return [it.area_sqm && ['area', it.area_sqm + ' م²'], it.bedrooms && ['bed', it.bedrooms + ' غرف'], it.bathrooms && ['bath', it.bathrooms + ' حمام']];
 }
-const sealHTML = it => it.verified ? `<span class="seal" title="موثّق: البائع هو مالك ${it.type === 'car' ? 'السيارة' : 'العقار'}">${ico('shield')}<span>موثّق</span></span>` : '';
+const sealHTML = it => it.verified
+  ? `<span class="seal" title="موثّق: البائع هو مالك ${it.type === 'car' ? 'السيارة' : 'العقار'}">${ico('shield')}<span>موثّق</span></span>`
+  : `<span class="seal unverified" title="غير موثّق: لم يرفع البائع مستند ملكية">${ico('info')}<span>غير موثّق</span></span>`;
 const verBadge = it => it.verified ? `<span class="vchip ok">${ico('shield')}موثّق</span>` : it.ownership_doc ? `<span class="vchip wait">مستند قيد المراجعة</span>` : `<a class="vchip no" href="#/edit/${it.type}/${it.id}">غير موثّق — ارفع مستند الملكية</a>`;
 const specHTML = it => specs(it).filter(Boolean).map(([i, t]) => `<span>${ico(i)}${esc(t)}</span>`).join('');
 
@@ -698,31 +702,269 @@ function card(it) {
   const imgs = it.images || [];
   const dots = imgs.length > 1 ? `<div class="carousel">${imgs.slice(0, 5).map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : '';
   const lay = S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : 'grid';
-  // [تعديل] الأزرار الثلاثة: القلب + المقارنة + المعاينة
   const btnFav = `<button class="fav ${on ? 'on' : ''}" data-fav="${k}" aria-pressed="${on}" aria-label="المفضلة">${ico('heart')}</button>`;
   const btnCmp = `<button type="button" class="cmpb ${cm ? 'on' : ''}" data-cmp="${k}" aria-pressed="${cm}" aria-label="أضف للمقارنة" title="قارن">${ico('cmp')}</button>`;
   const btnPrev = `<button type="button" class="hover-cta" data-expand="${k}" aria-label="معاينة سريعة">${ico('expand')}معاينة</button>`;
-  // [تعديل] في الشرائط: المعاينة تروح جنب القلب والمقارنة (جنب العنوان). غير كده: المعاينة تفضل فوق الصورة
-  const prevInThumb = lay === 'list' ? '' : btnPrev;
-  const prevInActions = lay === 'list' ? btnPrev : '';
+  const rate = ratingInlineHTML(it);
+  const seal = sealHTML(it);
+  const rateBlock = lay === 'list'
+    ? `<div class="rate-line rate-line--list" data-rate-line="${it.type}:${it.id}">${rate.replace(/<div class="rate-line"[^>]*>|<\/div>\s*$/g, '')}</div>`
+    : rate;
+
+  // ===== عرض الشرايط: كل حاجة في سطر واحد مضغوط =====
+  if (lay === 'list') {
+    return `<a class="card reveal card--list" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
+      <div class="thumb">${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}" loading="lazy">` : ico(TYPES[it.type].icon)}
+        <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>
+        ${dots}</div>
+      <div class="cb cb--list">
+        <div class="list-head">
+          <h3 class="list-title">${esc(it.title)}</h3>
+          ${seal}
+          ${btnFav}
+          ${btnCmp}
+          ${btnPrev}
+          ${rateBlock}
+        </div>
+        <div class="list-body">
+          <div class="price">${price(it)}</div>
+          <div class="loc">${ico('pin')}${esc(it.location)}</div>
+          <div class="specs">${specHTML(it)}</div>
+        </div>
+      </div></a>`;
+  }
+
+  // ===== العروض الأخرى (grid / medium): زي الأصل — الختم والأزرار على الصورة، السعر فوق =====
   return `<a class="card reveal card--${lay}" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
     <div class="thumb">${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}" loading="lazy">` : ico(TYPES[it.type].icon)}
-      <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${sealHTML(it)}
+      <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}
       ${dots}
-      ${prevInThumb}</div>
+      ${btnPrev}</div>
     <div class="cb"><div class="price">${price(it)}</div>
       <div class="title-row">
         <h3>${esc(it.title)}</h3>
-        <div class="card-actions">${btnFav}${btnCmp}${prevInActions}</div>
+        <div class="card-actions">${btnFav}${btnCmp}</div>
       </div>
       <div class="loc">${ico('pin')}${esc(it.location)}</div>
       <div class="specs">${specHTML(it)}</div>
+      ${rateBlock}
       ${extraSpecs(it)}
     </div></a>`;
 }
 const empty = (msg = 'لا توجد نتائج مطابقة', sub = 'جرّب تقليل الفلاتر أو تغيير كلمات البحث.', btn = '') => `<div class="empty">${ico('search')}<h3>${msg}</h3><p>${sub}</p>${btn}</div>`;
 const skeleton = n => Array(n).fill('<div class="sk"></div>').join('');
+// ===== [جديد] نظام التقييم بالنجوم =====
+const RATE_STORE = 'mubashir:ratings';
 
+function rUserKey() {
+  if (S.user && S.user.id) return 'u_' + S.user.id;
+  try {
+    let k = localStorage.getItem('mubashir:rkey');
+    if (!k) { k = 'u_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem('mubashir:rkey', k); }
+    return k;
+  } catch { return 'anon'; }
+}
+
+function localRatings() {
+  try {
+    const ukey = rUserKey();
+    return JSON.parse(localStorage.getItem(RATE_STORE + ':' + ukey) || '{}');
+  } catch { return {}; }
+}
+function setLocalRating(k, stars) {
+  try {
+    const ukey = rUserKey();
+    const o = localRatings(); o[k] = stars;
+    localStorage.setItem(RATE_STORE + ':' + ukey, JSON.stringify(o));
+  } catch { }
+}
+function getLocalRating(k) { return localRatings()[k] || 0; }
+
+S.ratings = S.ratings || {};
+
+async function fetchRatingSummary(type, id) {
+  if (!sb) return { avg: 0, cnt: 0 };
+  try {
+    const { data, error } = await sb.rpc('rating_summary', { p_type: type, p_id: String(id) });
+    if (error || !data || !data[0]) return { avg: 0, cnt: 0 };
+    return { avg: Number(data[0].avg) || 0, cnt: Number(data[0].cnt) || 0 };
+  } catch { return { avg: 0, cnt: 0 }; }
+}
+
+async function loadAllRatingSummaries() {
+  const all = [...(S.items.real_estate || []), ...(S.items.car || [])];
+  if (!all.length) return;
+  if (!sb) { all.forEach(it => { S.ratings[it.type + ':' + it.id] = { avg: 0, cnt: 0 }; }); return; }
+  const { data, error } = await sb.from('ratings').select('item_type,item_id,stars').limit(5000);
+  if (error || !data) { all.forEach(it => { S.ratings[it.type + ':' + it.id] = { avg: 0, cnt: 0 }; }); return; }
+  const map = new Map();
+  data.forEach(r => {
+    const k = r.item_type + ':' + r.item_id;
+    const c = map.get(k) || { sum: 0, n: 0 };
+    c.sum += r.stars; c.n++; map.set(k, c);
+  });
+  all.forEach(it => {
+    const k = it.type + ':' + it.id, c = map.get(k);
+    S.ratings[k] = c ? { avg: Math.round((c.sum / c.n) * 10) / 10, cnt: c.n } : { avg: 0, cnt: 0 };
+  });
+}
+
+function starsDisplayHTML(avg, size = 'sm') {
+  const full = Math.floor(avg), half = avg - full >= 0.5;
+  let h = '';
+  for (let i = 1; i <= 5; i++) {
+    let cls = 'star';
+    if (i <= full) cls += ' on';
+    else if (i === full + 1 && half) cls += ' half';
+    h += `<span class="${cls}">★</span>`;
+  }
+  return `<span class="stars stars-${size}" aria-label="التقييم ${avg} من 5">${h}</span>`;
+}
+
+function ratingInlineHTML(it) {
+  const k = it.type + ':' + it.id, r = S.ratings[k] || { avg: 0, cnt: 0 };
+  const label = r.cnt ? `${r.avg}` : '—';
+  const cntTxt = r.cnt ? `(${r.cnt})` : '';
+  return `<div class="rate-line" data-rate-line="${k}">
+    <button type="button" class="rate-btn" data-rate-open="${k}" aria-label="قيّم ${esc(it.title)}">${ico('star')}<span>قيّم</span></button>
+    <span class="rate-avg" data-rate-avg="${k}">${starsDisplayHTML(r.avg, 'sm')}<b>${label}</b>${cntTxt}</span>
+  </div>`;
+}
+
+function itByKey(type, id) {
+  return (S.items[type] || []).find(i => String(i.id) === String(id)) || { type, id, title: '' };
+}
+
+function refreshRatingUI(type, id) {
+  const k = type + ':' + id, r = S.ratings[k] || { avg: 0, cnt: 0 };
+  $$(`[data-rate-avg="${k}"]`).forEach(el => {
+    el.innerHTML = `${starsDisplayHTML(r.avg, 'sm')}<b>${r.cnt ? r.avg : '—'}</b>${r.cnt ? `(${r.cnt})` : ''}`;
+  });
+  $$(`[data-rate-detail="${k}"]`).forEach(el => { el.innerHTML = ratingDetailInner(itByKey(type, id), k); });
+  if (window.__detailRatingKey === k) renderDetailRating(type, id);
+}
+
+function openRatingModal(type, id, title = '') {
+  const k = type + ':' + id;
+  const cur = getLocalRating(k);
+  const existing = document.getElementById('rateModal');
+  if (existing) existing.remove();
+  const modal = document.createElement('div');
+  modal.id = 'rateModal';
+  modal.className = 'modal open';
+  modal.innerHTML = `<div class="mc rate-mc" role="dialog" aria-modal="true" aria-label="تقييم">
+    <header><h2>قيّم ${esc(title || 'هذا الإعلان')}</h2><button class="x" data-rate-close aria-label="إغلاق">${ico('x')}</button></header>
+    <div class="rate-picker" data-rate-pick>
+      ${[1, 2, 3, 4, 5].map(n => `<button type="button" class="pick ${cur && n <= cur ? 'on' : ''}" data-star="${n}" aria-label="${n} نجوم">★</button>`).join('')}
+    </div>
+    <div class="rate-note" data-rate-note>${cur ? 'تقييمك الحالي: ' + cur + ' نجوم — اضغط لتغييره' : 'اضغط على النجوم لاختيار تقييمك'}</div>
+    <div class="row" style="margin-top:14px">
+      <button type="button" class="btn btn-o" data-rate-close>إلغاء</button>
+      <button type="button" class="btn btn-p" data-rate-save disabled>${ico('check')}حفظ التقييم</button>
+    </div>
+  </div>`;
+  document.body.append(modal);
+
+  let chosen = cur || 0;
+  const pick = $('[data-rate-pick]', modal), note = $('[data-rate-note]', modal), saveBtn = $('[data-rate-save]', modal);
+  const sync = () => {
+    $$('.pick', pick).forEach(b => b.classList.toggle('on', Number(b.dataset.star) <= chosen));
+    note.textContent = chosen ? `اخترت ${chosen} ${chosen === 1 ? 'نجمة' : 'نجوم'}` : 'اضغط على النجوم لاختيار تقييمك';
+    saveBtn.disabled = !chosen;
+  };
+  pick.onclick = e => { const b = e.target.closest('.pick'); if (b) { chosen = Number(b.dataset.star); sync(); } };
+  modal.onclick = e => { if (e.target === modal || e.target.closest('[data-rate-close]')) modal.remove(); };
+  saveBtn.onclick = async () => {
+    if (!chosen) return;
+    saveBtn.disabled = true; saveBtn.textContent = 'جارٍ الحفظ…';
+    try {
+      await saveRating(type, id, chosen);
+      modal.remove();
+    } catch (x) {
+      toast(errMsg(x) || 'تعذّر حفظ التقييم', true);
+      saveBtn.disabled = false; saveBtn.innerHTML = `${ico('check')}حفظ التقييم`;
+    }
+  };
+  sync();
+}
+
+async function saveRating(type, id, stars) {
+  const k = type + ':' + id, ukey = rUserKey();
+  setLocalRating(k, stars);
+  if (sb) {
+    const { error } = await sb.from('ratings').upsert({
+      item_type: type, item_id: String(id), user_key: ukey, stars, updated_at: new Date().toISOString()
+    }, { onConflict: 'item_type,item_id,user_key' });
+    if (error) throw error;
+  }
+  const r = S.ratings[k] || { avg: 0, cnt: 0 };
+  if (sb) {
+    const fresh = await fetchRatingSummary(type, id);
+    S.ratings[k] = fresh;
+  } else {
+    const c = r.cnt + 1;
+    S.ratings[k] = { avg: Math.round(((r.avg * r.cnt + stars) / c) * 10) / 10, cnt: c };
+  }
+  refreshRatingUI(type, id);
+  toast('تم حفظ تقييمك ⭐');
+}
+
+function ratingDetailInner(it, k) {
+  const r = S.ratings[k] || { avg: 0, cnt: 0 };
+  const my = getLocalRating(k);
+  return `<div class="rate-big">
+    <div class="rate-big-stars">${starsDisplayHTML(r.avg, 'lg')}</div>
+    <div class="rate-big-info">
+      <b class="rate-big-avg">${r.cnt ? r.avg : '—'}</b>
+      <span class="rate-big-cnt">${r.cnt ? `من ${r.cnt} تقييم` : 'لا تقييمات بعد'}</span>
+      <button type="button" class="btn btn-h btn-s" data-rate-open="${k}">${ico('star')}${my ? 'تغيير تقييمي' : 'قيّم هذا الإعلان'}</button>
+    </div>
+  </div>`;
+}
+// ===== [جديد] عرض التقييم المختصر (للوحة الإدارة وحسابي) =====
+function ratingMiniHTML(type, id) {
+  const k = type + ':' + id;
+  const r = S.ratings[k] || { avg: 0, cnt: 0 };
+  return `<span class="rate-mini" data-rate-avg="${k}" title="التقييم: ${r.cnt ? r.avg + ' من 5 (' + r.cnt + ' تقييم)' : 'لا تقييمات'}">
+    ${starsDisplayHTML(r.avg, 'sm')}
+    <b>${r.cnt ? r.avg : '—'}</b>
+    ${r.cnt ? `(${r.cnt})` : ''}
+  </span>`;
+}
+
+// ===== [جديد] تحميل ملخصات التقييمات لكل الإعلانات في لوحة الإدارة =====
+async function loadAdminRatings() {
+  if (!sb) return;
+  try {
+    const { data, error } = await sb.from('ratings').select('item_type,item_id,stars').limit(5000);
+    if (error || !data) return;
+    const map = new Map();
+    data.forEach(r => {
+      const k = r.item_type + ':' + r.item_id;
+      const c = map.get(k) || { sum: 0, n: 0 };
+      c.sum += r.stars; c.n++; map.set(k, c);
+    });
+    // امسح القديم واملأ الجديد
+    Object.keys(S.ratings).forEach(k => { delete S.ratings[k]; });
+    map.forEach((c, k) => {
+      S.ratings[k] = { avg: Math.round((c.sum / c.n) * 10) / 10, cnt: c.n };
+    });
+  } catch (e) { console.warn('loadAdminRatings failed', e); }
+}
+function renderDetailRating(type, id) {
+  const k = type + ':' + id;
+  const box = document.querySelector('[data-rate-detail="' + k + '"]');
+  if (box) box.innerHTML = ratingDetailInner(itByKey(type, id), k);
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rate-open]');
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const [type, id] = b.dataset.rateOpen.split(':');
+  const it = itByKey(type, id);
+  openRatingModal(type, id, it.title || '');
+});
 // ===== لوحة التوسّع داخل الصفحة =====
 function findItem(type, id) { return (S.items[type] || []).find(i => String(i.id) === String(id)); }
 function expandHTML(it) {
@@ -1082,6 +1324,15 @@ function viewHome() {
     else if (S.layout === 'medium') { el.classList.add('medium', 'hscroll'); bindWheelScroll(el, { axis: 'x' }); }
     else { el.classList.add('hscroll'); bindWheelScroll(el, { axis: 'x' }); }
   });
+  loadAllRatingSummaries().then(() => {
+    $$('[data-rate-avg]').forEach(el => {
+      const k = el.dataset.rateAvg;
+      if (S.ratings[k]) {
+        const r = S.ratings[k];
+        el.innerHTML = `${starsDisplayHTML(r.avg, 'sm')}<b>${r.cnt ? r.avg : '—'}</b>${r.cnt ? `(${r.cnt})` : ''}`;
+      }
+    });
+  });
   reveal();
 }
 
@@ -1293,9 +1544,11 @@ async function viewAccount() {
     const tb = $('#tb');
     try {
       if (tab === 'mine') {
+        await loadAdminRatings();
         const all = (await Promise.all(Object.keys(TYPES).map(async t => (await sb.from(TYPES[t].table).select('*').eq('seller_id', S.user.id).order('created_at', { ascending: false })).data?.map(r => ({ ...r, type: t })) || []))).flat();
         tb.innerHTML = all.length ? all.map(it => `<div class="li">${it.images?.[0] ? `<img src="${esc(it.images[0])}" alt="">` : `<div class="ph"></div>`}
           <div class="t"><b>${esc(it.title)}</b><small>${price(it)} · ${TYPES[it.type].one} · ${ico('eye')} ${it.views} مشاهدة · ${it.is_hidden ? 'مخفي من الإدارة' : it.status === 'available' ? 'منشور' : 'مغلق'}</small>${verBadge(it)}</div>
+          <div class="li-rate">${ratingMiniHTML(it.type, it.id)}</div>
           <a class="btn btn-o btn-s" href="detail.html?type=${it.type}&id=${it.id}">عرض</a>
           <a class="btn btn-o btn-s" href="#/edit/${it.type}/${it.id}">تعديل</a>
           <button class="btn btn-o btn-s" data-st="${it.type}:${it.id}:${it.status === 'available' ? (it.type === 'car' || it.deal_type === 'sale' ? 'sold' : 'rented') : 'available'}">${it.status === 'available' ? 'تم البيع / الإيجار' : 'إعادة النشر'}</button>
@@ -1378,6 +1631,7 @@ async function adminLoad() {
   A.reps = rp.data; A.users = us.data || []; A.stats = st.data || {};
   A.notes = new Map(nt.data.map(n => [n.item_type + ':' + n.item_id, n]));
   adminIndex();
+  await loadAdminRatings();
 }
 async function viewAdmin() {
   const root = $('#view');
@@ -1518,6 +1772,7 @@ function lrow(it) {
     <td><button type="button" class="a-link" data-act="seller" data-k="${it.seller_id}">${esc(u.full_name || '—')}</button><small dir="ltr">${esc(u.phone || '')}</small>${u.suspended ? '<small class="warn">حسابه موقوف</small>' : ''}</td>
     <td>${ver}</td><td><select class="in a-sel" data-act="status" data-k="${k}">${stOpts}</select></td>
     <td>${it.views || 0}</td><td>${dstr(it.created_at)}</td>
+    <td>${ratingMiniHTML(it.type, it.id)}</td>
     <td class="a-act"><a class="btn btn-o btn-s" target="_blank" rel="noopener" href="detail.html?type=${it.type}&id=${it.id}">عرض</a>
       ${it.ownership_doc ? `<button type="button" class="btn btn-o btn-s" data-act="doc" data-k="${k}">${ico('file')}المستند</button>` : ''}
       <button type="button" class="btn ${it.verified ? 'btn-o' : 'btn-p'} btn-s" data-act="verify" data-k="${k}">${it.verified ? 'إلغاء التوثيق' : 'توثيق'}</button>
@@ -1548,7 +1803,7 @@ function tabListings() {
 function drawListings() {
   const rows = filteredListings(), shown = rows.slice(0, A.lim.l);
   $('#lcnt').textContent = `${rows.length} إعلان`;
-  $('#atb').innerHTML = rows.length ? `<div class="a-tw"><table class="a-tbl"><thead><tr><th>الإعلان</th><th>البائع</th><th>التوثيق</th><th>الحالة</th><th>مشاهدات</th><th>النشر</th><th>إجراءات</th></tr></thead><tbody>${shown.map(lrow).join('')}</tbody></table></div>${rows.length > shown.length ? `<div class="a-more"><button class="btn btn-o" data-act="morel">عرض المزيد (${rows.length - shown.length})</button></div>` : ''}` : empty('لا توجد إعلانات مطابقة', 'غيّر الفلاتر أو امسحها.');
+  $('#atb').innerHTML = rows.length ? `<div class="a-tw"><table class="a-tbl"><thead><tr><th>الإعلان</th><th>البائع</th><th>التوثيق</th><th>الحالة</th><th>مشاهدات</th><th>النشر</th><th>التقييم</th><th>إجراءات</th></tr></thead><tbody>${shown.map(lrow).join('')}</tbody></table></div>${rows.length > shown.length ? `<div class="a-more"><button class="btn btn-o" data-act="morel">عرض المزيد (${rows.length - shown.length})</button></div>` : ''}` : empty('لا توجد إعلانات مطابقة', 'غيّر الفلاتر أو امسحها.');
 }
 
 // ----- البلاغات -----
@@ -2067,13 +2322,16 @@ async function viewDetail() {
   const sealBox = it.verified
     ? `<div class="seal-lg">${ico('shield')}<div><b>موثّق بمباشر</b><small>تم التحقق من أن البائع هو مالك ${ownerWord} وليس وسيطاً</small></div></div>`
     : `<div class="unver">${ico('info')}<span>غير موثّق: لم يرفع البائع مستند ملكية، فقد يكون وسيطاً. تأكّد من الملكية قبل أي دفع.</span></div>`;
+  // [جديد] النجوم في صفحة التفاصيل
+  const rateBox = `<div class="panel" data-rate-detail="${k}" style="margin-top:16px">${ratingDetailInner(it, k)}</div>`;
   root.innerHTML = `<div class="page"><div class="wrap">
   <div class="crumb"><a href="index.html#/">الرئيسية</a>${ico('arrowL')}<a href="index.html#/${type === 'car' ? 'cars' : 'real-estate'}">${T.label}</a>${ico('arrowL')}<span>${esc(it.title)}</span></div>
   <div class="dg"><div>
     <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">` : ico(T.icon, 'big')}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount">1 / ${imgs.length}</span>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}</div>
       ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<button class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}</div>
     <div class="panel" style="margin-top:16px"><h2>التفاصيل</h2><div class="sg">${rows.filter(r => r[2] != null && r[2] !== '').map(([i, l, v]) => `<div>${ico(i)}<span><small>${l}</small><b>${esc(v)}</b></span></div>`).join('')}</div></div>
-    ${it.description ? `<div class="panel"><h2>الوصف</h2><p>${esc(it.description).replace(/\n/g, '<br>')}</p></div>` : ''}</div>
+    ${it.description ? `<div class="panel"><h2>الوصف</h2><p>${esc(it.description).replace(/\n/g, '<br>')}</p></div>` : ''}
+    ${rateBox}</div>
   <aside><div class="panel"><div class="big">${price(it)}</div><h1 style="font-size:1.3rem;margin:6px 0">${esc(it.title)}</h1>
     <div class="loc">${ico('pin')}${esc(it.location)}</div><small style="color:var(--mut)">نُشر في ${when(it.created_at)} · ${it.views || 0} مشاهدة</small>
     ${sealBox}<div class="row" style="margin-top:16px"><button class="btn btn-o" data-cmp="${k}" id="dcmp" aria-pressed="false">${ico('cmp')}<span>قارن</span></button><button class="btn btn-o" data-fav="${k}" id="dfav" aria-pressed="${S.favs.has(k)}">${ico('heart')}<span>المفضلة</span></button><button class="btn btn-o" id="shr">${ico('share')}مشاركة</button></div></div>
@@ -2086,6 +2344,12 @@ async function viewDetail() {
   initUI(); reveal();
   loadSimilar(it);
   if (!isOwner) setupReport(it);
+  // [جديد] جلب ملخص التقييم وتحديث النجوم
+  window.__detailRatingKey = k;
+  fetchRatingSummary(type, it.id).then(r => {
+    S.ratings[k] = r;
+    renderDetailRating(type, it.id);
+  });
   if (isOwner) return;
   $('#showC').onclick = () => requireAuth(async () => {
     let s = { full_name: 'البائع', phone: '0000000000' };

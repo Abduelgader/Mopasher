@@ -1063,22 +1063,388 @@ body:has(.cmpbar) #fab{bottom:86px}
 .card--medium .card-actions .fav .ic,
 .card--medium .card-actions .cmpb .ic { width: 14px; height: 14px; }
 
-/* [اختياري] زر المعاينة لما يكون جنب القلب والمقارنة في الشرائط */
-.card--list .card-actions .hover-cta {
-  width: 32px;
-  height: 32px;
+/* ===== [جديد] نظام التقييم بالنجوم ===== */
+.rate-line{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line, #e6e6e6)}
+.rate-btn{display:inline-flex;align-items:center;gap:4px;background:none;border:1px solid var(--line,#e6e6e6);border-radius:999px;padding:3px 9px;font:inherit;font-size:12px;color:var(--brand-d,#0B5D57);cursor:pointer;transition:.2s}
+.rate-btn:hover{background:var(--brand-d,#0B5D57);color:#fff;border-color:var(--brand-d,#0B5D57)}
+.rate-btn .ic{width:13px;height:13px}
+.rate-avg{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mut,#667)}
+.rate-avg b{color:#D9822B;font-weight:700}
+.stars{display:inline-flex;gap:1px;line-height:1}
+.stars .star{color:#d9d9d9}
+.stars .star.on{color:#F2A65A}
+.stars .star.half{position:relative;color:#d9d9d9}
+.stars .star.half::before{content:"★";position:absolute;right:0;top:0;width:50%;overflow:hidden;color:#F2A65A}
+.stars-sm .star{font-size:13px}
+.stars-lg .star{font-size:28px}
+
+.rate-mc{max-width:380px;text-align:center}
+.rate-picker{display:flex;justify-content:center;gap:6px;margin:14px 0}
+.rate-picker .pick{background:none;border:none;font-size:40px;line-height:1;color:#d9d9d9;cursor:pointer;transition:transform .15s,color .15s;padding:0}
+.rate-picker .pick:hover{transform:scale(1.15)}
+.rate-picker .pick.on{color:#F2A65A}
+.rate-note{font-size:13px;color:var(--mut,#667)}
+
+.rate-big{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:12px 0;padding:14px;border:1px solid var(--line,#e6e6e6);border-radius:14px;background:var(--bg,#fafafa)}
+.rate-big-stars{display:flex;align-items:center}
+.rate-big-info{display:flex;flex-direction:column;gap:4px}
+.rate-big-avg{font-size:24px;font-weight:700;color:#D9822B;line-height:1}
+.rate-big-cnt{font-size:12px;color:var(--mut,#667)}
+
+/* ===== [جديد] تنسيق النجوم داخل البطاقات (3 طرق عرض) ===== */
+.card .rate-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line, #e6e6e6);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.card .rate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.card .rate-btn .ic {
+  width: 11px;
+  height: 11px;
+}
+.card .rate-avg {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card .rate-avg b {
+  font-size: 11px;
+}
+.card .rate-avg .stars-sm .star {
+  font-size: 11px;
+}
+
+/* ===== العرض المتوسط (medium): البطاقة أعرض شوية ===== */
+.card--medium .rate-line {
+  gap: 8px;
+}
+.card--medium .rate-btn {
+  font-size: 12px;
+  padding: 3px 9px;
+}
+.card--medium .rate-btn .ic {
+  width: 12px;
+  height: 12px;
+}
+.card--medium .rate-avg {
+  font-size: 12px;
+}
+.card--medium .rate-avg b {
+  font-size: 12px;
+}
+.card--medium .rate-avg .stars-sm .star {
+  font-size: 12px;
+}
+
+/* ===== العرض الكبير (grid): مساحة أوسع ===== */
+.card--grid .rate-line {
+  gap: 8px;
+}
+.card--grid .rate-btn {
+  font-size: 12px;
+  padding: 3px 10px;
+}
+.card--grid .rate-btn .ic {
+  width: 13px;
+  height: 13px;
+}
+.card--grid .rate-avg {
+  font-size: 12px;
+}
+.card--grid .rate-avg b {
+  font-size: 13px;
+}
+.card--grid .rate-avg .stars-sm .star {
+  font-size: 13px;
+}
+
+/* ===== عرض الشرايط (list): سطر واحد مضغوط، مفيش زيادة في حجم الشريط ===== */
+.card--list .cb {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.card--list .rate-line {
+  margin-top: 4px;
+  padding-top: 4px;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.card--list .rate-btn {
+  font-size: 11px;
+  padding: 2px 6px;
+}
+.card--list .rate-btn .ic {
+  width: 11px;
+  height: 11px;
+}
+.card--list .rate-avg {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.card--list .rate-avg b {
+  font-size: 11px;
+}
+.card--list .rate-avg .stars-sm .star {
+  font-size: 11px;
+}
+
+/* ===== [جديد] عرض الشرايط: كل حاجة في سطر واحد مضغوط ===== */
+.card--list .cb--list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.card--list .list-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+.card--list .list-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.card--list .list-head .seal {
+  flex: 0 0 auto;
+  font-size: 10px;
+  padding: 1px 5px;
+}
+.card--list .list-head .seal .ic {
+  width: 10px;
+  height: 10px;
+}
+.card--list .list-head .fav,
+.card--list .list-head .cmpb {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+}
+.card--list .list-head .fav .ic,
+.card--list .list-head .cmpb .ic {
+  width: 13px;
+  height: 13px;
+}
+.card--list .list-head .rate-line {
+  flex: 0 0 auto;
+  margin: 0;
   padding: 0;
-  border-radius: 10px;
-  border: 1px solid rgba(11, 93, 87, .12);
-  background: #F4F7F6;
-  color: #0B5D57;
-  font-size: 0; /* نخفي النص "معاينة" — نعرض الأيقونة بس */
-  gap: 0;
+  border: none;
+  gap: 4px;
+  flex-wrap: nowrap;
 }
-.card--list .card-actions .hover-cta .ic {
-  width: 16px;
-  height: 16px;
+.card--list .list-head .rate-btn {
+  font-size: 10px;
+  padding: 1px 5px;
+  gap: 2px;
 }
-.card--list .card-actions .hover-cta:hover {
-  transform: translateY(-1px);
+.card--list .list-head .rate-btn .ic {
+  width: 10px;
+  height: 10px;
+}
+.card--list .list-head .rate-avg {
+  font-size: 10px;
+  gap: 2px;
+}
+.card--list .list-head .rate-avg b {
+  font-size: 10px;
+}
+.card--list .list-head .rate-avg .stars-sm .star {
+  font-size: 10px;
+}
+.card--list .list-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--mut, #667);
+}
+.card--list .list-body .price {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand-d, #0B5D57);
+  white-space: nowrap;
+}
+.card--list .list-body .loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.card--list .list-body .specs {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.card--list .list-body .specs span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.card--list .list-body .specs .ic {
+  width: 11px;
+  height: 11px;
+}
+
+/* ===== [جديد] عرض الشرايط: الأزرار + السعر (محصور في الشرايط فقط) ===== */
+.card--list .list-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+.card--list .list-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.card--list .list-head .seal {
+  flex: 0 0 auto;
+  font-size: 10px;
+  padding: 1px 5px;
+  gap: 2px;
+}
+.card--list .list-head .seal .ic {
+  width: 10px;
+  height: 10px;
+}
+.card--list .list-head .fav,
+.card--list .list-head .cmpb,
+.card--list .list-head .hover-cta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 999px;
+}
+.card--list .list-head .fav .ic,
+.card--list .list-head .cmpb .ic,
+.card--list .list-head .hover-cta .ic {
+  width: 13px;
+  height: 13px;
+}
+.card--list .list-head .hover-cta {
+  font-size: 0;
+}
+.card--list .list-head .rate-line {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.card--list .list-head .rate-btn {
+  font-size: 10px;
+  padding: 1px 5px;
+  gap: 2px;
+}
+.card--list .list-head .rate-btn .ic {
+  width: 10px;
+  height: 10px;
+}
+.card--list .list-head .rate-avg {
+  font-size: 10px;
+  gap: 2px;
+}
+.card--list .list-head .rate-avg b {
+  font-size: 10px;
+}
+.card--list .list-head .rate-avg .stars-sm .star {
+  font-size: 10px;
+}
+
+/* السعر في أقصى اليسار — عرض الشرايط فقط */
+.card--list .list-body .price {
+  order: 3;
+  flex-basis: 100%;
+  margin-top: 4px;
+  text-align: left;
+  direction: ltr;
+  width: 100%;
+}
+
+/* ===== [جديد] عرض التقييم في لوحة الإدارة وحسابي ===== */
+.rate-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--mut, #667);
+  white-space: nowrap;
+}
+.rate-mini b {
+  color: #D9822B;
+  font-weight: 700;
+  font-size: 12px;
+}
+.rate-mini .stars-sm .star {
+  font-size: 11px;
+}
+.li-rate {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+/* ===== [جديد] ختم "غير موثّق" باللون الأصفر ===== */
+.seal.unverified {
+  background: #FEF3C7;
+  color: #92400E;
+  border-color: #F59E0B;
+}
+.seal.unverified .ic {
+  color: #D97706;
 }
