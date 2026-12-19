@@ -698,19 +698,22 @@ function card(it) {
   const imgs = it.images || [];
   const dots = imgs.length > 1 ? `<div class="carousel">${imgs.slice(0, 5).map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : '';
   const lay = S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : 'grid';
-  // [تعديل] زر القلب وزر المقارنة — اتنقلوا لجنب العنوان في كل العروض
+  // [تعديل] الأزرار الثلاثة: القلب + المقارنة + المعاينة
   const btnFav = `<button class="fav ${on ? 'on' : ''}" data-fav="${k}" aria-pressed="${on}" aria-label="المفضلة">${ico('heart')}</button>`;
   const btnCmp = `<button type="button" class="cmpb ${cm ? 'on' : ''}" data-cmp="${k}" aria-pressed="${cm}" aria-label="أضف للمقارنة" title="قارن">${ico('cmp')}</button>`;
   const btnPrev = `<button type="button" class="hover-cta" data-expand="${k}" aria-label="معاينة سريعة">${ico('expand')}معاينة</button>`;
+  // [تعديل] في الشرائط: المعاينة تروح جنب القلب والمقارنة (جنب العنوان). غير كده: المعاينة تفضل فوق الصورة
+  const prevInThumb = lay === 'list' ? '' : btnPrev;
+  const prevInActions = lay === 'list' ? btnPrev : '';
   return `<a class="card reveal card--${lay}" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
     <div class="thumb">${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}" loading="lazy">` : ico(TYPES[it.type].icon)}
       <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${sealHTML(it)}
       ${dots}
-      ${btnPrev}</div>
+      ${prevInThumb}</div>
     <div class="cb"><div class="price">${price(it)}</div>
       <div class="title-row">
         <h3>${esc(it.title)}</h3>
-        <div class="card-actions">${btnFav}${btnCmp}</div>
+        <div class="card-actions">${btnFav}${btnCmp}${prevInActions}</div>
       </div>
       <div class="loc">${ico('pin')}${esc(it.location)}</div>
       <div class="specs">${specHTML(it)}</div>

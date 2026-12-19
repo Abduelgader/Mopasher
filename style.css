@@ -1062,3 +1062,23 @@ body:has(.cmpbar) #fab{bottom:86px}
 .card--medium .card-actions .cmpb { width: 28px; height: 28px; }
 .card--medium .card-actions .fav .ic,
 .card--medium .card-actions .cmpb .ic { width: 14px; height: 14px; }
+
+/* [اختياري] زر المعاينة لما يكون جنب القلب والمقارنة في الشرائط */
+.card--list .card-actions .hover-cta {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(11, 93, 87, .12);
+  background: #F4F7F6;
+  color: #0B5D57;
+  font-size: 0; /* نخفي النص "معاينة" — نعرض الأيقونة بس */
+  gap: 0;
+}
+.card--list .card-actions .hover-cta .ic {
+  width: 16px;
+  height: 16px;
+}
+.card--list .card-actions .hover-cta:hover {
+  transform: translateY(-1px);
+}
