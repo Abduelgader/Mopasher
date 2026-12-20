@@ -240,6 +240,9 @@ function errMsg(e) {
   if (/report_limit/i.test(m)) return 'وصلت للحد اليومي للبلاغات، شكراً لمساهمتك';
   if (/rate_limit/i.test(m)) return 'أرسلت رسائل كثيرة في وقت قصير، انتظر قليلاً ثم حاول مرة أخرى';
   if (/contact_limit/i.test(m)) return 'وصلت للحد اليومي لعرض بيانات التواصل، حاول غداً';
+  if (/account_suspended/i.test(m)) return 'حسابك موقوف ولا يمكنك عرض بيانات التواصل';
+  if (/listing_not_available/i.test(m)) return 'هذا الإعلان غير متاح حالياً';
+  if (/own_listing/i.test(m)) return 'هذا إعلانك';
   if (/maximum allowed size|too large|mime type/i.test(m)) return 'الصورة غير مقبولة: حجمها كبير أو نوعها غير مسموح';
   if (/row-level security/i.test(m)) return 'ليست لديك صلاحية لهذه العملية';
   return m || 'حدث خطأ غير متوقع، حاول مرة أخرى';
@@ -1676,8 +1679,12 @@ async function viewAccount() {
         $('#pf').onsubmit = async e => { e.preventDefault(); const full_name = $('#pn').value.trim(), phone = normPhone($('#pp').value); if (!phone) return toast('رقم الهاتف غير صالح، اكتبه مثل 0912345678 أو +249912345678', true); const { error } = await sb.from('profiles').update({ full_name, phone }).eq('id', S.user.id); if (error) return toast(errMsg(error), true); await sb.auth.updateUser({ data: { full_name, phone } }); $('#pp').value = phone; toast('تم حفظ بياناتك'); };
         $('#pwf').onsubmit = async e => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: $('#np').value }); if (error) return toast(errMsg(error), true); $('#np').value = ''; toast('تم تغيير كلمة المرور'); };
       } else {
-        const { data } = await sb.from('messages').select('*, sender:profiles!sender_id(full_name,phone)').eq('receiver_id', S.user.id).order('created_at', { ascending: false });
-        const list = data || [];
+        const [{ data }, senderProfiles] = await Promise.all([
+          sb.from('messages').select('*').eq('receiver_id', S.user.id).order('created_at', { ascending: false }),
+          sb.rpc('get_inbox_sender_profiles')
+        ]);
+        const senderMap = new Map(((senderProfiles && senderProfiles.data) || []).map(p => [p.sender_id, p]));
+        const list = (data || []).map(m => ({ ...m, sender: senderMap.get(m.sender_id) || null }));
         tb.innerHTML = list.map(m => `<div class="msg ${m.read ? '' : 'new'}"><header><b>${esc(m.sender?.full_name || 'مستخدم')} — ${esc(m.subject)}</b><small>${when(m.created_at)}</small></header><p>${esc(m.content)}</p>
           ${m.sender?.phone ? `<div class="row" style="margin-top:10px"><a class="btn btn-o btn-s" href="tel:${esc(phoneTel(m.sender.phone))}">${ico('phone')}اتصال</a><a class="btn btn-o btn-s" target="_blank" rel="noopener" href="https://wa.me/${esc(phoneWa(m.sender.phone))}">${ico('chat')}واتساب</a></div>` : ''}
           <form class="rp" data-r="${m.id}" style="display:grid;gap:8px;margin-top:10px"><label class="sr" for="r${m.id}">ردّك</label><textarea class="in" id="r${m.id}" required maxlength="2000" placeholder="اكتب ردّك…" style="min-height:70px"></textarea><button class="btn btn-h btn-s" style="justify-self:start" type="submit">${ico('msg')}إرسال الرد</button></form></div>`).join('') || empty('لا توجد رسائل', 'ستظهر هنا رسائل المشترين المهتمين بإعلاناتك.');
@@ -2475,7 +2482,7 @@ async function viewDetail() {
   if (mc) mc.onclick = () => { const b = $('#showC'); if (b) b.click(); else $('#seller').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('#showC').onclick = () => requireAuth(async () => {
     let s = { full_name: 'البائع', phone: '0000000000' };
-    if (!DEMO) { const r = await sb.rpc('get_seller_contact', { p_seller_id: it.seller_id }); if (r.error) return toast(errMsg(r.error), true); s = (r.data && r.data[0]) || { full_name: 'البائع', phone: '' }; }
+    if (!DEMO) { const r = await sb.rpc('get_seller_contact', { p_item_type: type, p_item_id: it.id }); if (r.error) return toast(errMsg(r.error), true); s = (r.data && r.data[0]) || { full_name: 'البائع', phone: '' }; }
     const ph = (s.phone || '').trim();
     $('#seller').innerHTML = `<h2>${esc(s.full_name || 'البائع')}</h2>
       ${ph ? `<div class="row"><a class="btn btn-p" href="tel:${esc(phoneTel(ph))}">${ico('phone')}اتصال</a><a class="btn btn-o" target="_blank" rel="noopener" href="https://wa.me/${esc(phoneWa(ph))}?text=${encodeURIComponent('مرحباً، بخصوص إعلانك في مباشر: ' + it.title)}">${ico('chat')}واتساب</a></div>` : ''}
