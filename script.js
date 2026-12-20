@@ -1,6 +1,7 @@
 /* مباشر — script.js (مشترك بين index.html و detail.html) */
 
 // ===== الإعدادات =====
+const TURNSTILE_SITE_KEY = ''; // ضع هنا Site Key العام من Cloudflare Turnstile بعد إنشائه
 const CFG = { url: 'https://avguvxgqinlpedgrqdlo.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF2Z3V2eGdxaW5scGVkZ3JxZGxvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MzEwNjQsImV4cCI6MjExMzEwNzA2NH0.zixMBWC71Q-E6exkSwIn3dl_UPUCh81JkNb8zsGd8xQ' };
 const sb = (window.supabase && !CFG.key.startsWith('PASTE')) ? window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, lock: (name, timeout, fn) => fn() } }) : null;
 const DEMO = !sb;
@@ -100,6 +101,7 @@ function reveal(scope = document) {
 }
 
 function initUI() {
+  initCardSlideshows();
   // [جديد] تفعيل التأثير المغناطيسي لأزرار .btn-h
   initMagneticButtons();
   // مستمعات النافذة تُربط مرة واحدة فقط، وتقرأ العناصر الحالية في كل مرة (chrome() يعيد بناء العناصر)
@@ -601,6 +603,56 @@ function chrome() {
 }
 function markNav() { const h = location.hash; $$('[data-nav]').forEach(a => a.classList.toggle('on', IS_HOME && h.startsWith('#/' + a.dataset.nav))); }
 
+
+let turnstileToken = '', turnstileWidget = null;
+function loadTurnstile() {
+  if (!TURNSTILE_SITE_KEY) return Promise.resolve(false);
+  if (window.turnstile) return Promise.resolve(true);
+  return new Promise(resolve => {
+    const sc = document.createElement('script');
+    sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    sc.async = true; sc.defer = true;
+    sc.onload = () => resolve(true); sc.onerror = () => resolve(false);
+    document.head.append(sc);
+  });
+}
+async function renderTurnstile() {
+  const box = $('#turnstileBox');
+  turnstileToken = ''; turnstileWidget = null;
+  if (!box || !TURNSTILE_SITE_KEY) return;
+  box.innerHTML = '<span class="captcha-loading">جاري تجهيز التحقق من أنك لست روبوتاً…</span>';
+  if (!await loadTurnstile() || !box.isConnected) { box.innerHTML = '<span class="captcha-loading bad">تعذّر تحميل التحقق، حدّث الصفحة وحاول مرة أخرى</span>'; return; }
+  box.innerHTML = '';
+  turnstileWidget = window.turnstile.render(box, {
+    sitekey: TURNSTILE_SITE_KEY, theme: 'light', language: 'ar',
+    callback: token => { turnstileToken = token; },
+    'expired-callback': () => { turnstileToken = ''; },
+    'error-callback': () => { turnstileToken = ''; }
+  });
+}
+function resetTurnstile() {
+  turnstileToken = '';
+  if (window.turnstile && turnstileWidget !== null) window.turnstile.reset(turnstileWidget);
+}
+function captchaOptions() {
+  if (!TURNSTILE_SITE_KEY) return {};
+  if (!turnstileToken) throw new Error('أكمل التحقق من أنك لست روبوتاً أولاً');
+  return { captchaToken: turnstileToken };
+}
+const googleMark = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.1 3.7-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5L1.3 17.3C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4L1.3 6.7C.5 8.3 0 10.1 0 12s.5 3.7 1.3 5.3l3.9-2.9z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.7l3.9 2.9c.9-2.8 3.6-4.9 6.8-4.9z"/></svg>`;
+const facebookMark = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M16.8 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.6-.1-1.4-.2-2.2-.2-2.2 0-3.7 1.3-3.7 3.8V11H11v3h2.8v7h3z"/></svg>`;
+async function oauthLogin(provider) {
+  const err = $('#amErr');
+  try {
+    sessionStorage.setItem('mubashir:oauthReturn', location.hash || '#/');
+    const redirectTo = location.origin + location.pathname;
+    const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo } });
+    if (error) throw error;
+  } catch (x) {
+    if (err) err.textContent = 'تعذّر بدء الدخول بـ ' + (provider === 'google' ? 'Google' : 'Facebook') + '. تأكد أن المزود مفعّل في Supabase. ' + errMsg(x);
+  }
+}
+
 // ===== التسجيل والدخول =====
 let authMode = 'login', afterAuth = null;
 function openAuth(mode = 'login', cb) {
@@ -613,6 +665,8 @@ function openAuth(mode = 'login', cb) {
     <div class="f"><label for="em">البريد الإلكتروني</label><input class="in" id="em" type="email" required autocomplete="email" dir="ltr" placeholder="name@example.com"></div>
     ${reg ? `<div class="f"><label for="ph">رقم الهاتف (يظهر للمشتري المسجّل فقط)</label><input class="in" id="ph" type="tel" required autocomplete="tel" dir="ltr" placeholder="0912345678 أو +249912345678"></div>` : ''}
     ${rst ? '' : `<div class="f"><label for="pw">كلمة المرور</label><div class="pw-wrap"><input class="in" id="pw" type="password" required minlength="6" autocomplete="${reg ? 'new' : 'current'}-password" dir="ltr" placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="إظهار كلمة المرور">${ico('eye')}</button></div></div>`}
+    ${rst ? '' : `<div class="social-auth"><button type="button" class="social-btn google" data-oauth="google">${googleMark}<span>المتابعة بـ Google</span></button><button type="button" class="social-btn facebook" data-oauth="facebook">${facebookMark}<span>المتابعة بـ Facebook</span></button></div><div class="auth-divider"><span>أو بالبريد الإلكتروني</span></div>`}
+    ${TURNSTILE_SITE_KEY ? '<div id="turnstileBox" class="turnstile-box"></div>' : ''}
     <div class="err" id="amErr" role="alert"></div>
     <button class="btn btn-p btn-w" type="submit">${reg ? 'إنشاء الحساب' : rst ? 'أرسل رابط الاستعادة' : 'دخول'}</button>
     ${mode === 'login' ? `<button type="button" class="btn btn-s btn-w" id="forgot">نسيت كلمة المرور؟</button>` : ''}`;
@@ -621,7 +675,9 @@ function openAuth(mode = 'login', cb) {
   if ($('#forgot')) $('#forgot').onclick = () => openAuth('reset');
   const pwToggle = $('#pwToggle');
   if (pwToggle) pwToggle.onclick = () => { const pw = $('#pw'), show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; pwToggle.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'); pw.focus(); };
-  $('#authModal').classList.add('open'); setTimeout(() => $('#authForm input').focus(), 50);
+  $$('[data-oauth]').forEach(b => b.onclick = () => oauthLogin(b.dataset.oauth));
+  renderTurnstile();
+  $('#authModal').classList.add('open'); setTimeout(() => $('#authForm input')?.focus(), 50);
 }
 function closeAuth() { const m = $('#authModal'); if (m) m.classList.remove('open'); }
 document.addEventListener('submit', async e => {
@@ -633,19 +689,19 @@ document.addEventListener('submit', async e => {
   btn.disabled = true;
   try {
     if (authMode === 'login') {
-      const { error } = await sb.auth.signInWithPassword({ email: v('em'), password: v('pw') }); if (error) throw error;
+      const { error } = await sb.auth.signInWithPassword({ email: v('em'), password: v('pw'), options: captchaOptions() }); if (error) throw error;
       closeAuth(); toast('أهلاً بعودتك'); if (afterAuth) afterAuth();
     } else if (authMode === 'register') {
       const phone = normPhone(v('ph')); if (!phone) throw new Error('رقم الهاتف غير صالح، اكتبه مثل 0912345678 أو +249912345678 (من خارج السودان ابدأ بـ + ورمز الدولة)');
-      const { data, error } = await sb.auth.signUp({ email: v('em'), password: v('pw'), options: { data: { full_name: v('fn'), phone } } }); if (error) throw error;
+      const { data, error } = await sb.auth.signUp({ email: v('em'), password: v('pw'), options: { data: { full_name: v('fn'), phone }, ...captchaOptions() } }); if (error) throw error;
       closeAuth();
       if (!data.session) toast('أرسلنا رسالة تفعيل إلى بريدك، فعّل الحساب ثم سجّل دخولك');
       else { toast('تم إنشاء حسابك'); if (afterAuth) afterAuth(); }
     } else {
-      const { error } = await sb.auth.resetPasswordForEmail(v('em'), { redirectTo: location.origin + location.pathname }); if (error) throw error;
+      const { error } = await sb.auth.resetPasswordForEmail(v('em'), { redirectTo: location.origin + location.pathname, ...captchaOptions() }); if (error) throw error;
       closeAuth(); toast('تم إرسال رابط الاستعادة إلى بريدك');
     }
-  } catch (x) { err.textContent = errMsg(x); } finally { btn.disabled = false; }
+  } catch (x) { err.textContent = errMsg(x); resetTurnstile(); } finally { btn.disabled = false; }
 });
 function requireAuth(cb) { if (S.user) return cb(); if (DEMO) return toast('هذه الميزة تحتاج ربط Supabase', true); toast('سجّل دخولك أولاً'); openAuth('login', cb); }
 
@@ -698,6 +754,94 @@ function extraSpecs(it) {
   return `<div class="extra-specs"><div>${html}</div></div>`;
 }
 
+function placeholderHTML(type, compact = false) {
+  const car = type === 'car';
+  const scene = car
+    ? `<circle cx="252" cy="42" r="22" fill="#FF9A5C" opacity=".9"/>
+       <path d="M0 150h320v30H0z" fill="#043F3A" opacity=".18"/>
+       <path d="M48 132c12-28 34-42 70-46l24-24c7-7 17-10 30-10h54c16 0 28 6 39 18l18 20c25 4 40 16 45 42" fill="none" stroke="#FFF8EC" stroke-width="9" stroke-linecap="round"/>
+       <path d="M58 134h244" stroke="#F06423" stroke-width="8" stroke-linecap="round"/>
+       <circle cx="105" cy="140" r="18" fill="#032F2B" stroke="#FFF8EC" stroke-width="7"/>
+       <circle cx="248" cy="140" r="18" fill="#032F2B" stroke="#FFF8EC" stroke-width="7"/>
+       <path d="M150 84l-18 34h58l-8-34zM202 84l8 34h48l-28-34z" fill="#BFE3D8" opacity=".9"/>`
+    : `<circle cx="258" cy="40" r="21" fill="#FF9A5C" opacity=".9"/>
+       <path d="M42 154V76h54v78M104 154V48h68v106M180 154V88h52v66M238 154v-44h42v44" fill="#FFF8EC" opacity=".92"/>
+       <path d="M42 154h238" stroke="#F06423" stroke-width="8" stroke-linecap="round"/>
+       <g fill="#075E54"><rect x="56" y="90" width="12" height="12" rx="2"/><rect x="76" y="90" width="12" height="12" rx="2"/><rect x="56" y="112" width="12" height="12" rx="2"/><rect x="120" y="66" width="14" height="14" rx="2"/><rect x="144" y="66" width="14" height="14" rx="2"/><rect x="120" y="92" width="14" height="14" rx="2"/><rect x="144" y="92" width="14" height="14" rx="2"/><rect x="196" y="104" width="12" height="12" rx="2"/><rect x="214" y="104" width="12" height="12" rx="2"/></g>
+       <path d="M128 154v-28h20v28" fill="#F06423"/>`;
+  return `<span class="media-placeholder ${car ? 'is-car' : 'is-home'} ${compact ? 'is-compact' : ''}" role="img" aria-label="${car ? 'سيارة بدون صورة' : 'عقار بدون صورة'}">
+    <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="phg-${car ? 'car' : 'home'}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A7A6B"/><stop offset=".62" stop-color="#075E54"/><stop offset="1" stop-color="#032F2B"/></linearGradient></defs><rect width="320" height="180" fill="url(#phg-${car ? 'car' : 'home'})"/><circle cx="28" cy="24" r="54" fill="#FFF8EC" opacity=".08"/><circle cx="304" cy="164" r="72" fill="#F06423" opacity=".16"/>${scene}</svg>
+    ${compact ? '' : `<span class="ph-brand"><b>مباشر</b><small>${car ? 'صورة السيارة قريباً' : 'صورة العقار قريباً'}</small></span>`}
+  </span>`;
+}
+function mediaHTML(it) {
+  const imgs = it.images || [];
+  if (!imgs.length) return placeholderHTML(it.type);
+  return `<span class="slide-stack" data-slide-stack>${imgs.map((u, i) => `<img class="card-slide ${i ? '' : 'on'}" ${i ? `data-src="${esc(u)}"` : `src="${esc(u)}"`} alt="${esc(it.title)}" loading="lazy">`).join('')}</span>${imgs.length > 1 ? `<span class="photo-count">${ico('eye')}${imgs.length}</span>` : ''}`;
+}
+function advanceCard(card) {
+  const slides = $$('.card-slide', card);
+  if (slides.length < 2) return;
+  let i = slides.findIndex(x => x.classList.contains('on'));
+  i = i < 0 ? 0 : i;
+  const next = (i + 1) % slides.length;
+  const img = slides[next];
+  if (!img.src && img.dataset.src) img.src = img.dataset.src;
+  slides.forEach((x, n) => x.classList.toggle('on', n === next));
+  $$('.carousel i', card).forEach((d, n) => d.classList.toggle('on', n === next % 5));
+  card.classList.add('slides-playing');
+}
+function resetCardSlides(card) {
+  const slides = $$('.card-slide', card);
+  slides.forEach((x, n) => x.classList.toggle('on', n === 0));
+  $$('.carousel i', card).forEach((d, n) => d.classList.toggle('on', n === 0));
+  card.classList.remove('slides-playing');
+}
+function initCardSlideshows() {
+  if (initCardSlideshows._on) return;
+  initCardSlideshows._on = true;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let hoverCard = null, hoverTimer = null;
+  const stopHover = () => { clearInterval(hoverTimer); hoverTimer = null; if (hoverCard) resetCardSlides(hoverCard); hoverCard = null; };
+  const startHover = card => {
+    if (!card || card === hoverCard || $$('.card-slide', card).length < 2) return;
+    stopHover(); hoverCard = card;
+    advanceCard(card);
+    hoverTimer = setInterval(() => { if (card.isConnected) advanceCard(card); else stopHover(); }, 1700);
+  };
+  document.addEventListener('pointerover', e => {
+    if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+    const card = e.target.closest && e.target.closest('.card');
+    if (card) startHover(card); else if (hoverCard && !hoverCard.contains(e.target)) stopHover();
+  });
+  document.addEventListener('pointerout', e => {
+    if (hoverCard && !hoverCard.contains(e.relatedTarget)) stopHover();
+  });
+  document.addEventListener('focusin', e => {
+    const card = e.target.closest && e.target.closest('.card');
+    if (card) startHover(card);
+  });
+  document.addEventListener('focusout', e => {
+    if (hoverCard && !hoverCard.contains(e.relatedTarget)) stopHover();
+  });
+  // في الهاتف: نحرّك بطاقة ظاهرة واحدة كل مرة حتى لا نضغط على الأداء
+  if ('IntersectionObserver' in window && matchMedia('(pointer:coarse)').matches) {
+    const visible = new Set(); let cursor = 0;
+    const io = new IntersectionObserver(entries => entries.forEach(en => {
+      if (en.isIntersecting && en.intersectionRatio >= .65) visible.add(en.target); else visible.delete(en.target);
+    }), { threshold: [.65] });
+    const observe = () => $$('.card').forEach(c => { if (!c._slideObserved) { c._slideObserved = true; io.observe(c); } });
+    observe();
+    new MutationObserver(observe).observe(document.body, { childList: true, subtree: true });
+    setInterval(() => {
+      if (document.hidden || S.expanded) return;
+      const cards = [...visible].filter(c => c.isConnected && $$('.card-slide', c).length > 1);
+      if (!cards.length) return;
+      advanceCard(cards[cursor++ % cards.length]);
+    }, 2400);
+  }
+}
+
 function card(it) {
   const k = it.type + ':' + it.id, on = S.favs.has(k), rent = it.deal_type === 'rent', cm = S.cmp.type === it.type && S.cmp.ids.includes(String(it.id));
   const tag = it.type === 'real_estate' ? `${L.prop[it.property_type] || ''} ${L.deal[it.deal_type] || ''}` : (L.cond[it.condition] || '');
@@ -716,7 +860,7 @@ function card(it) {
   // ===== عرض الشرايط: كل حاجة في سطر واحد مضغوط =====
   if (lay === 'list') {
     return `<a class="card reveal card--list" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
-      <div class="thumb">${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}" loading="lazy">` : ico(TYPES[it.type].icon)}
+      <div class="thumb">${mediaHTML(it)}
         <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>
         ${dots}</div>
       <div class="cb cb--list">
@@ -737,7 +881,7 @@ function card(it) {
 
   // ===== العروض الأخرى (grid / medium): زي الأصل — الختم والأزرار على الصورة، السعر فوق =====
   return `<a class="card reveal card--${lay}" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
-    <div class="thumb">${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}" loading="lazy">` : ico(TYPES[it.type].icon)}
+    <div class="thumb">${mediaHTML(it)}
       <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}
       ${dots}
       ${btnPrev}</div>
@@ -970,7 +1114,8 @@ function expandHTML(it) {
   const imgs = it.images || [], k = it.type + ':' + it.id;
   return `<div class="expand-sheet" role="dialog" aria-modal="true" aria-label="تفاصيل ${esc(it.title)}">
     <div class="expand-gal" data-gal>
-      ${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}">` : ico(TYPES[it.type].icon)}
+      ${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}">` : placeholderHTML(it.type)}
+      ${imgs.length > 1 ? `<button type="button" class="gal-nav next" data-gal-nav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gal-nav prev" data-gal-nav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gal-count" data-gal-count>1 / ${imgs.length}</span>` : ''}
       ${sealHTML(it)}
     </div>
     ${imgs.length > 1 ? `<div class="expand-thumbs" data-thumbs>${imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
@@ -997,13 +1142,31 @@ function openExpand(anchor, type, id) {
   document.body.appendChild(panel);
   document.body.classList.add('expand-open');
   panel.addEventListener('click', e => { if (e.target === panel) closeExpand(); });
-  const thumbs = $('[data-thumbs]', panel), gal = $('[data-gal]', panel);
-  if (thumbs) $$('button', thumbs).forEach(b => b.onclick = () => {
-    const imgs = it.images || [];
-    gal.innerHTML = `<img src="${esc(imgs[b.dataset.i])}" alt="${esc(it.title)}">${sealHTML(it)}`;
-    bindClose(panel);
-    $$('button', thumbs).forEach(x => x.classList.toggle('on', x === b));
-  });
+  const thumbs = $('[data-thumbs]', panel), gal = $('[data-gal]', panel), imgs = it.images || [];
+  let gi = 0, gTimer = null;
+  const showGal = n => {
+    if (!imgs.length) return;
+    gi = (n + imgs.length) % imgs.length;
+    const img = $('img', gal);
+    if (img) { img.classList.remove('gal-fade'); void img.offsetWidth; img.src = imgs[gi]; img.classList.add('gal-fade'); }
+    const cnt = $('[data-gal-count]', gal); if (cnt) cnt.textContent = `${gi + 1} / ${imgs.length}`;
+    if (thumbs) $$('button', thumbs).forEach((x, i) => x.classList.toggle('on', i === gi));
+  };
+  const stopGal = () => { clearInterval(gTimer); gTimer = null; };
+  const playGal = () => {
+    stopGal();
+    if (imgs.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    gTimer = setInterval(() => { if (panel.isConnected && !document.hidden) showGal(gi + 1); else stopGal(); }, 3500);
+  };
+  panel._stopGallery = stopGal;
+  if (thumbs) $$('button', thumbs).forEach(b => b.onclick = () => { showGal(+b.dataset.i); playGal(); });
+  $$('[data-gal-nav]', panel).forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); showGal(gi + +b.dataset.galNav); playGal(); });
+  gal.addEventListener('pointerenter', stopGal);
+  gal.addEventListener('pointerleave', playGal);
+  gal.addEventListener('focusin', stopGal);
+  gal.addEventListener('focusout', playGal);
+  if (imgs.length > 1) onSwipe(gal, d => { showGal(gi + d); playGal(); });
+  playGal();
   bindClose(panel);
   const closeBtn = $('.expand-info [data-close]', panel);
   if (closeBtn) closeBtn.focus({ preventScroll: true });
@@ -1012,7 +1175,7 @@ function bindClose(panel) {
   $$('[data-close]', panel).forEach(b => b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); closeExpand(); });
 }
 function closeExpand(instant = false) {
-  const p = $('[data-expand-panel]');
+  const p = $('[data-expand-panel]'); if (p && p._stopGallery) p._stopGallery();
   if (!p) { S.expanded = null; return; }
   document.body.classList.remove('expand-open');
   if (instant || matchMedia('(prefers-reduced-motion:reduce)').matches) { p.remove(); S.expanded = null; return; }
@@ -1478,7 +1641,7 @@ async function viewAccount() {
   let tab = 'mine';
   const tabs = () => `<div class="tabs"><button data-tab="mine" class="${tab === 'mine' ? 'on' : ''}">${ico('building')}إعلاناتي</button><button data-tab="favs" class="${tab === 'favs' ? 'on' : ''}">${ico('heart')}المفضلة</button><button data-tab="inbox" class="${tab === 'inbox' ? 'on' : ''}">${ico('msg')}الرسائل${S.unread ? ` <span class="bdg">${S.unread}</span>` : ''}</button><button data-tab="profile" class="${tab === 'profile' ? 'on' : ''}">${ico('user')}الملف الشخصي</button></div>`;
   const draw = async () => {
-    $('#view').innerHTML = `<div class="page"><div class="wrap"><h1>حسابي</h1><p class="sub">${esc(S.user.user_metadata?.full_name || S.user.email)}</p>${tabs()}<div id="tb">${skeleton(1)}</div></div></div>`;
+    $('#view').innerHTML = `<div class="page"><div class="wrap"><h1>حسابي</h1><p class="sub">${esc(S.user.user_metadata?.full_name || S.user.user_metadata?.name || S.user.email)}</p>${tabs()}<div id="tb">${skeleton(1)}</div></div></div>`;
     $$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
     const tb = $('#tb');
     try {
@@ -1674,6 +1837,13 @@ function tabOverview() {
   const top = A.list.slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5).map(i => ({ l: i.title, v: i.views || 0 }));
   const sortTop = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([l, v]) => ({ l, v }));
   $('#adb').innerHTML = `${(pend || openR) ? `<div class="a-alerts">${pend ? `<div class="a-alert">${ico('file')}<span>${pend} إعلان رفع مستند ملكية وينتظر مراجعتك</span><button class="btn btn-h btn-s" data-act="gopend">راجعها الآن</button></div>` : ''}${openR ? `<div class="a-alert bad">${ico('flag')}<span>${openR} بلاغ مفتوح</span><button class="btn btn-h btn-s" data-act="goreps">افتح البلاغات</button></div>` : ''}</div>` : ''}
+    <div class="a-attention"><div><h3>يحتاج انتباهك</h3><p>${pend + openR ? 'ابدأ بالمستندات والبلاغات، وبعدها راجع الإعلانات المخفية أو الناقصة الصور.' : 'ما في مهام عاجلة الآن. راجع الإعلانات المخفية أو بدون صور لو حابب تحسّن جودة العرض.'}</p></div>
+      <div class="a-quick">
+        <button type="button" data-act="gopend"><b>${pend}</b><span>مستند للمراجعة</span></button>
+        <button type="button" data-act="goreps"><b>${openR}</b><span>بلاغ مفتوح</span></button>
+        <button type="button" data-act="gohidden"><b>${n(i => i.is_hidden)}</b><span>إعلان مخفي</span></button>
+        <button type="button" data-act="gonoimg"><b>${n(i => !(i.images || []).length)}</b><span>بدون صورة</span></button>
+      </div></div>
     <div class="a-kpis">${k.map(x => `<div class="a-kpi ${x.c}"><span class="ki">${ico(x.i)}</span><div><b>${fmt(x.v)}</b><span>${x.l}</span><small>${x.s}</small></div></div>`).join('')}</div>
     <div class="a-grid">
       <div class="a-card w2"><h3>إعلانات ومستخدمون جدد <small>آخر 30 يوماً</small></h3>${lineChart([{ name: 'إعلانات جديدة', color: ACOL.brand, data: sr.listings }, { name: 'مستخدمون جدد', color: ACOL.pop, data: sr.users }], sr.days)}</div>
@@ -1707,7 +1877,7 @@ function lrow(it) {
   const u = sellerOf(it), k = ik(it.type, it.id), n = noteOf(it.type, it.id), rc = A.rcount.get(k) || 0;
   const ver = it.verified ? '<span class="vchip ok">موثّق</span>' : it.ownership_doc ? '<span class="vchip wait">مستند بانتظار المراجعة</span>' : '';
   const stOpts = Object.entries(ST).filter(([x]) => it.type === 'real_estate' || x !== 'rented').map(([x, l]) => `<option value="${x}" ${it.status === x ? 'selected' : ''}>${l}</option>`).join('');
-  return `<tr class="${it.is_hidden ? 'hid' : ''}"><td class="a-ti"><div class="a-it">${(it.images || [])[0] ? `<img src="${esc(it.images[0])}" alt="">` : `<i>${ico(TYPES[it.type].icon)}</i>`}<div><b>${esc(it.title)}</b><small>${TYPES[it.type].one} · ${esc(it.location)} · ${price(it)}</small>${it.is_hidden ? '<small class="warn">مخفي من الموقع</small>' : ''}${rc ? `<small class="warn">${rc} بلاغ</small>` : ''}${n ? `<small class="a-note">${ico('file')}${esc(n)}</small>` : ''}</div></div></td>
+  return `<tr class="${it.is_hidden ? 'hid' : ''}"><td class="a-ti"><div class="a-it">${(it.images || [])[0] ? `<img src="${esc(it.images[0])}" alt="">` : placeholderHTML(it.type, true)}<div><b>${esc(it.title)}</b><small>${TYPES[it.type].one} · ${esc(it.location)} · ${price(it)}</small>${it.is_hidden ? '<small class="warn">مخفي من الموقع</small>' : ''}${rc ? `<small class="warn">${rc} بلاغ</small>` : ''}${n ? `<small class="a-note">${ico('file')}${esc(n)}</small>` : ''}</div></div></td>
     <td><button type="button" class="a-link" data-act="seller" data-k="${it.seller_id}">${esc(u.full_name || '—')}</button><small dir="ltr">${esc(u.phone || '')}</small>${u.suspended ? '<small class="warn">حسابه موقوف</small>' : ''}</td>
     <td>${ver}</td><td><select class="in a-sel" data-act="status" data-k="${k}">${stOpts}</select></td>
     <td>${it.views || 0}</td><td>${dstr(it.created_at)}</td>
@@ -1905,6 +2075,8 @@ async function adminAct(act, key, el) {
     switch (act) {
       case 'gopend': A.lf = { v: 'pend' }; setTab('listings'); break;
       case 'goreps': A.rf = { st: 'open' }; setTab('reports'); break;
+      case 'gohidden': A.lf = { h: 'hid' }; setTab('listings'); break;
+      case 'gonoimg': A.lf = { q: '' }; setTab('listings'); toast('راجع الإعلانات بدون صور من قائمة الإعلانات'); break;
       case 'morel': A.lim.l += 40; drawListings(); break;
       case 'morer': A.lim.r += 40; drawReports(); break;
       case 'moreu': A.lim.u += 40; drawUsers(); break;
@@ -2092,7 +2264,7 @@ async function viewCompare() {
     const t = r.b === 'low' ? Math.min(...nums) : Math.max(...nums);
     return vals.map(x => x === t);
   };
-  const head = list.map(i => `<th><div class="cmp-h">${(i.images || [])[0] ? `<img src="${esc(i.images[0])}" alt="">` : `<i>${ico(TYPES[type].icon)}</i>`}<a href="detail.html?type=${type}&id=${i.id}"><b>${esc(i.title)}</b></a>${sealHTML(i)}<button type="button" class="cmp-rm" data-cmpx="${i.id}" aria-label="إزالة">${ico('x')}</button></div></th>`).join('');
+  const head = list.map(i => `<th><div class="cmp-h">${(i.images || [])[0] ? `<img src="${esc(i.images[0])}" alt="">` : placeholderHTML(type, true)}<a href="detail.html?type=${type}&id=${i.id}"><b>${esc(i.title)}</b></a>${sealHTML(i)}<button type="button" class="cmp-rm" data-cmpx="${i.id}" aria-label="إزالة">${ico('x')}</button></div></th>`).join('');
   const body = rows.map(r => { const bs = best(r); return `<tr><th scope="row">${r.l}</th>${list.map((i, n) => { const v = dash(r.v(i)); return `<td class="${bs && bs[n] ? 'best' : ''}">${v == null ? '<span class="na">—</span>' : esc(v)}${bs && bs[n] ? `<small>${r.b === 'low' ? 'الأقل' : 'الأعلى'}</small>` : ''}</td>`; }).join('')}</tr>`; }).join('');
   root.innerHTML = `<div class="page"><div class="wrap"><div class="cmp-top"><div><h1>مقارنة الإعلانات</h1><p class="sub">${list.length} من 3 · الخانات الخضراء تعني الأفضل في تلك الخاصية</p></div><div class="row">${list.length < 3 ? `<a class="btn btn-o" href="${back}">${ico('plus')}أضف إعلاناً</a>` : ''}<button class="btn btn-o" data-cmpclear>مسح المقارنة</button></div></div>
     ${!same ? '<div class="unver">العملات مختلفة بين الإعلانات، لذلك لم نُبرز الأرخص.</div>' : ''}
@@ -2117,13 +2289,20 @@ function initGallery(imgs, title) {
   const cnt = $('#gcount'); let i = 0;
   const go = n => {
     i = (n + imgs.length) % imgs.length;
-    gimg.src = imgs[i]; gimg.alt = title || '';
+    gimg.classList.remove('gal-fade'); void gimg.offsetWidth; gimg.src = imgs[i]; gimg.alt = title || ''; gimg.classList.add('gal-fade');
     if (cnt) cnt.textContent = `${i + 1} / ${imgs.length}`;
     $$('[data-i]').forEach(x => x.classList.toggle('on', +x.dataset.i === i));
   };
-  $$('[data-i]').forEach(b => b.onclick = () => go(+b.dataset.i));
-  $$('[data-gnav]').forEach(b => b.onclick = e => { e.stopPropagation(); go(i + +b.dataset.gnav); });
-  if (imgs.length > 1) onSwipe(gm, d => go(i + d));
+  let autoTimer = null;
+  const playAuto = () => { clearInterval(autoTimer); if (imgs.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) autoTimer = setInterval(() => { if (!document.hidden && gm.isConnected) go(i + 1); }, 3500); };
+  $$('[data-i]').forEach(b => b.onclick = () => { go(+b.dataset.i); playAuto(); });
+  $$('[data-gnav]').forEach(b => b.onclick = e => { e.stopPropagation(); go(i + +b.dataset.gnav); playAuto(); });
+  gm.addEventListener('pointerenter', () => clearInterval(autoTimer));
+  gm.addEventListener('pointerleave', playAuto);
+  gm.addEventListener('focusin', () => clearInterval(autoTimer));
+  gm.addEventListener('focusout', playAuto);
+  playAuto();
+  if (imgs.length > 1) onSwipe(gm, d => { go(i + d); playAuto(); });
   const open = () => openLightbox(imgs, i, go);
   gm.addEventListener('click', e => { if (gm._swiped || e.target.closest('[data-gnav]')) return; open(); });
   gm.addEventListener('keydown', e => {
@@ -2266,7 +2445,7 @@ async function viewDetail() {
   root.innerHTML = `<div class="page"><div class="wrap">
   <div class="crumb"><a href="index.html#/">الرئيسية</a>${ico('arrowL')}<a href="index.html#/${type === 'car' ? 'cars' : 'real-estate'}">${T.label}</a>${ico('arrowL')}<span>${esc(it.title)}</span></div>
   <div class="dg"><div>
-    <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">` : ico(T.icon, 'big')}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount">1 / ${imgs.length}</span>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}</div>
+    <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">`  : placeholderHTML(type)}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount">1 / ${imgs.length}</span>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}</div>
       ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<button class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}</div>
     <div class="panel mobile-summary"><div class="big">${price(it)}</div><h1>${esc(it.title)}</h1><div class="loc">${ico('pin')}${esc(it.location)}</div>${sealBox}</div>
     <div class="panel" style="margin-top:16px"><h2>التفاصيل</h2><div class="sg">${rows.filter(r => r[2] != null && r[2] !== '').map(([i, l, v]) => `<div>${ico(i)}<span><small>${l}</small><b>${esc(v)}</b></span></div>`).join('')}</div></div>
