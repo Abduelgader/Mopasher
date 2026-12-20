@@ -911,23 +911,20 @@ const skeleton = n => Array(n).fill('<div class="sk"></div>').join('');
 const RATE_STORE = 'mubashir:ratings';
 
 function rUserKey() {
-  if (S.user && S.user.id) return 'u_' + S.user.id;
-  try {
-    let k = localStorage.getItem('mubashir:rkey');
-    if (!k) { k = 'u_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem('mubashir:rkey', k); }
-    return k;
-  } catch { return 'anon'; }
+  return S.user && S.user.id ? 'u_' + S.user.id : '';
 }
 
 function localRatings() {
   try {
     const ukey = rUserKey();
+    if (!ukey) return {};
     return JSON.parse(localStorage.getItem(RATE_STORE + ':' + ukey) || '{}');
   } catch { return {}; }
 }
 function setLocalRating(k, stars) {
   try {
     const ukey = rUserKey();
+    if (!ukey) return;
     const o = localRatings(); o[k] = stars;
     localStorage.setItem(RATE_STORE + ':' + ukey, JSON.stringify(o));
   } catch { }
@@ -936,31 +933,33 @@ function getLocalRating(k) { return localRatings()[k] || 0; }
 
 S.ratings = S.ratings || {};
 
+function ratingSummaryOf(it) {
+  return {
+    avg: Math.round((Number(it && it.rating_avg) || 0) * 10) / 10,
+    cnt: Number(it && it.rating_count) || 0
+  };
+}
+
 async function fetchRatingSummary(type, id) {
-  if (!sb) return { avg: 0, cnt: 0 };
+  const local = itByKey(type, id);
+  if (!sb || !TYPES[type]) return ratingSummaryOf(local);
   try {
-    const { data, error } = await sb.rpc('rating_summary', { p_type: type, p_id: String(id) });
-    if (error || !data || !data[0]) return { avg: 0, cnt: 0 };
-    return { avg: Number(data[0].avg) || 0, cnt: Number(data[0].cnt) || 0 };
-  } catch { return { avg: 0, cnt: 0 }; }
+    const { data, error } = await sb.from(TYPES[type].table)
+      .select('rating_avg,rating_count').eq('id', id).maybeSingle();
+    if (error || !data) return ratingSummaryOf(local);
+    return ratingSummaryOf(data);
+  } catch { return ratingSummaryOf(local); }
 }
 
 async function loadAllRatingSummaries() {
   const all = [...(S.items.real_estate || []), ...(S.items.car || [])];
-  if (!all.length) return;
-  if (!sb) { all.forEach(it => { S.ratings[it.type + ':' + it.id] = { avg: 0, cnt: 0 }; }); return; }
-  const { data, error } = await sb.from('ratings').select('item_type,item_id,stars').limit(5000);
-  if (error || !data) { all.forEach(it => { S.ratings[it.type + ':' + it.id] = { avg: 0, cnt: 0 }; }); return; }
-  const map = new Map();
-  data.forEach(r => {
-    const k = r.item_type + ':' + r.item_id;
-    const c = map.get(k) || { sum: 0, n: 0 };
-    c.sum += r.stars; c.n++; map.set(k, c);
-  });
-  all.forEach(it => {
-    const k = it.type + ':' + it.id, c = map.get(k);
-    S.ratings[k] = c ? { avg: Math.round((c.sum / c.n) * 10) / 10, cnt: c.n } : { avg: 0, cnt: 0 };
-  });
+  all.forEach(it => { S.ratings[it.type + ':' + it.id] = ratingSummaryOf(it); });
+  if (!sb || !S.user) return;
+  try {
+    const { data, error } = await sb.from('listing_ratings')
+      .select('item_type,item_id,rating').eq('rater_id', S.user.id);
+    if (!error && data) data.forEach(r => setLocalRating(r.item_type + ':' + r.item_id, r.rating));
+  } catch { }
 }
 
 function starsDisplayHTML(avg, size = 'sm') {
@@ -997,6 +996,10 @@ function refreshRatingUI(type, id) {
 }
 
 function openRatingModal(type, id, title = '') {
+  if (!S.user) return requireAuth(() => openRatingModal(type, id, title));
+  if (S.suspended) return toast('حسابك موقوف ولا يمكنك التقييم', true);
+  const item = itByKey(type, id);
+  if (item.seller_id && item.seller_id === S.user.id) return toast('لا يمكنك تقييم إعلانك', true);
   const k = type + ':' + id;
   const cur = getLocalRating(k);
   const existing = document.getElementById('rateModal');
@@ -1041,14 +1044,17 @@ function openRatingModal(type, id, title = '') {
 }
 
 async function saveRating(type, id, stars) {
-  const k = type + ':' + id, ukey = rUserKey();
-  setLocalRating(k, stars);
+  if (!S.user) throw new Error('سجّل دخولك أولاً لتقييم الإعلان');
+  if (S.suspended) throw new Error('حسابك موقوف ولا يمكنك التقييم');
+  const k = type + ':' + id;
   if (sb) {
-    const { error } = await sb.from('ratings').upsert({
-      item_type: type, item_id: String(id), user_key: ukey, stars, updated_at: new Date().toISOString()
-    }, { onConflict: 'item_type,item_id,user_key' });
+    const { error } = await sb.from('listing_ratings').upsert({
+      item_type: type, item_id: id, rater_id: S.user.id, rating: stars,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'item_type,item_id,rater_id' });
     if (error) throw error;
   }
+  setLocalRating(k, stars);
   const r = S.ratings[k] || { avg: 0, cnt: 0 };
   if (sb) {
     const fresh = await fetchRatingSummary(type, id);
@@ -1084,24 +1090,10 @@ function ratingMiniHTML(type, id) {
   </span>`;
 }
 
-// ===== [جديد] تحميل ملخصات التقييمات لكل الإعلانات في لوحة الإدارة =====
-async function loadAdminRatings() {
-  if (!sb) return;
-  try {
-    const { data, error } = await sb.from('ratings').select('item_type,item_id,stars').limit(5000);
-    if (error || !data) return;
-    const map = new Map();
-    data.forEach(r => {
-      const k = r.item_type + ':' + r.item_id;
-      const c = map.get(k) || { sum: 0, n: 0 };
-      c.sum += r.stars; c.n++; map.set(k, c);
-    });
-    // امسح القديم واملأ الجديد
-    Object.keys(S.ratings).forEach(k => { delete S.ratings[k]; });
-    map.forEach((c, k) => {
-      S.ratings[k] = { avg: Math.round((c.sum / c.n) * 10) / 10, cnt: c.n };
-    });
-  } catch (e) { console.warn('loadAdminRatings failed', e); }
+// ===== ملخصات التقييمات من أعمدة الإعلان الآمنة =====
+async function loadAdminRatings(items) {
+  const all = items || A.list || [];
+  all.forEach(it => { S.ratings[it.type + ':' + it.id] = ratingSummaryOf(it); });
 }
 function renderDetailRating(type, id) {
   const k = type + ':' + id;
@@ -1655,8 +1647,8 @@ async function viewAccount() {
     const tb = $('#tb');
     try {
       if (tab === 'mine') {
-        await loadAdminRatings();
         const all = (await Promise.all(Object.keys(TYPES).map(async t => (await sb.from(TYPES[t].table).select('*').eq('seller_id', S.user.id).order('created_at', { ascending: false })).data?.map(r => ({ ...r, type: t })) || []))).flat();
+        await loadAdminRatings(all);
         tb.innerHTML = all.length ? all.map(it => `<div class="li">${it.images?.[0] ? `<img src="${esc(it.images[0])}" alt="">` : `<div class="ph"></div>`}
           <div class="t"><b>${esc(it.title)}</b><small>${price(it)} · ${TYPES[it.type].one} · ${ico('eye')} ${it.views} مشاهدة · ${it.is_hidden ? 'مخفي من الإدارة' : it.status === 'available' ? 'منشور' : 'مغلق'}</small>${verBadge(it)}</div>
           <div class="li-rate">${ratingMiniHTML(it.type, it.id)}</div>
