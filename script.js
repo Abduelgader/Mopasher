@@ -139,52 +139,89 @@ function toast(msg, bad) {
 
 // ===== موشن =====
 function reveal(scope = document) {
-  if (!('IntersectionObserver' in window)) { $$('.reveal', scope).forEach(el => el.classList.add('in')); return; }
-  const io = new IntersectionObserver((es) => {
-    es.forEach((e, i) => { if (e.isIntersecting) { e.target.style.setProperty('--d', (i * 60) + 'ms'); e.target.classList.add('in'); io.unobserve(e.target); } });
-  }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
-  $$('.reveal', scope).forEach(el => io.observe(el));
+  const els = $$('.reveal:not(.in)', scope);
+  if (!els.length) return;
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    els.forEach(el => el.classList.add('in')); return;
+  }
+  document.documentElement.classList.add('reveal-on');
+  if (!reveal._io) {
+    reveal._io = new IntersectionObserver((es) => {
+      es.filter(e => e.isIntersecting).forEach((e, i) => {
+        e.target.style.setProperty('--d', Math.min(i, 6) * 55 + 'ms');
+        e.target.classList.add('in'); reveal._io.unobserve(e.target);
+      });
+    }, { threshold: 0.06, rootMargin: '0px 0px -28px 0px' });
+  }
+  els.forEach(el => { if (!el._revealObserved) { el._revealObserved = true; reveal._io.observe(el); } });
 }
 
+function fabStops() {
+  const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+  const headerH = ($('.top')?.offsetHeight || 76) + 12;
+  const at = sel => {
+    const el = $(sel); if (!el) return null;
+    return Math.max(0, Math.min(max, el.getBoundingClientRect().top + scrollY - headerH));
+  };
+  const re = at('#homeRealEstate'), ca = at('#homeCars');
+  const home = IS_HOME && (!location.hash || location.hash === '#/' || location.hash === '#') && re != null && ca != null;
+  if (home) return [
+    { top: re, label: 'العقارات', aria: 'النزول إلى قسم العقارات' },
+    { top: ca, label: 'السيارات', aria: 'النزول إلى قسم السيارات' },
+    { top: max, label: 'النهاية', aria: 'النزول إلى نهاية الصفحة' }
+  ].filter((x, i, a) => x.top > 40 && (i === 0 || x.top > a[i - 1].top + 40));
+  return [{ top: max, label: 'الأسفل', aria: 'النزول إلى الأسفل' }];
+}
+function fabNext() {
+  return fabStops().find(x => x.top > scrollY + 28) || null;
+}
 function initUI() {
   initCardSlideshows();
-  // [جديد] تفعيل التأثير المغناطيسي لأزرار .btn-h
   initMagneticButtons();
-  // مستمعات النافذة تُربط مرة واحدة فقط، وتقرأ العناصر الحالية في كل مرة (chrome() يعيد بناء العناصر)
   if (!initUI._w) {
     initUI._w = true;
     let raf = null;
     initUI._upd = () => {
       raf = null;
       const bar = $('#progress i'), fab = $('#fab'); if (!bar || !fab) return;
-      const h = document.documentElement.scrollHeight - innerHeight;
-      const p = h > 0 ? Math.min(1, scrollY / h) : 0;
-      bar.style.width = (p * 100) + '%';
-      const atEnd = h > 0 && p > 0.92, show = scrollY > 280;
-      fab.classList.toggle('show', show);
-      fab.classList.toggle('down', !atEnd);
-      fab.setAttribute('aria-label', atEnd ? 'العودة إلى الأعلى' : 'النزول إلى الأسفل'); const fabText = fab.querySelector('span'); if (fabText) fabText.textContent = atEnd ? 'الأعلى' : 'الأسفل';
+      const h = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+      bar.style.width = (h > 0 ? Math.min(1, scrollY / h) * 100 : 0) + '%';
+      const next = fabNext();
+      const home = IS_HOME && (!location.hash || location.hash === '#/' || location.hash === '#') && $('#homeRealEstate');
+      fab.classList.toggle('show', !!home || scrollY > 280);
+      fab.classList.toggle('down', !!next);
+      fab.setAttribute('aria-label', next ? next.aria : 'العودة إلى الأعلى');
+      const t = fab.querySelector('span'); if (t) t.textContent = next ? next.label : 'الأعلى';
     };
-    addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(initUI._upd); }, { passive: true });
-    addEventListener('resize', initUI._upd);
+    const queue = () => { if (!raf) raf = requestAnimationFrame(initUI._upd); };
+    addEventListener('scroll', queue, { passive: true });
+    addEventListener('resize', queue, { passive: true });
+    addEventListener('hashchange', () => setTimeout(queue, 60));
   }
   const fab = $('#fab');
-  if (!fab || fab.dataset.bound) return;
-  fab.dataset.bound = '1';
-  if (matchMedia('(hover:hover)').matches) {
-    fab.addEventListener('pointermove', (e) => {
-      const r = fab.getBoundingClientRect();
-      const dx = (e.clientX - (r.left + r.width / 2)) / r.width * 10;
-      const dy = (e.clientY - (r.top + r.height / 2)) / r.height * 10;
-      fab.style.transform = `translate(${dx}px,${dy}px) scale(1.06)`;
-    });
-    fab.addEventListener('pointerleave', () => { fab.style.transform = ''; });
+  if (!fab) return;
+  if (!fab.dataset.bound) {
+    fab.dataset.bound = '1';
+    if (matchMedia('(hover:hover) and (pointer:fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      let raf = null;
+      fab.addEventListener('pointermove', (e) => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = null;
+          const r = fab.getBoundingClientRect();
+          const dx = (e.clientX - (r.left + r.width / 2)) / r.width * 8;
+          const dy = (e.clientY - (r.top + r.height / 2)) / r.height * 8;
+          fab.style.transform = `translate(${dx}px,${dy}px) scale(1.04)`;
+        });
+      }, { passive: true });
+      fab.addEventListener('pointerleave', () => { fab.style.transform = ''; });
+    }
+    fab.onclick = () => {
+      const next = fabNext();
+      scrollTo({ top: next ? next.top : 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      setTimeout(() => initUI._upd && initUI._upd(), 650);
+    };
   }
-  fab.onclick = () => {
-    const h = document.documentElement.scrollHeight - innerHeight;
-    const atEnd = h > 0 && (scrollY / h) > 0.92;
-    scrollTo({ top: atEnd ? 0 : h, behavior: 'smooth' });
-  };
   initUI._upd();
 }
 
@@ -834,6 +871,13 @@ function specs(it) {
 const sealHTML = it => it.verified
   ? `<span class="seal" title="موثّق: البائع هو مالك ${it.type === 'car' ? 'السيارة' : 'العقار'}">${ico('shield')}<span>موثّق</span></span>`
   : '';
+const fmtCompact = n => {
+  n = Math.max(0, Number(n) || 0);
+  if (n < 1000) return String(Math.round(n));
+  if (n < 1000000) return (Math.round(n / 100) / 10).toString().replace(/\.0$/, '') + 'K';
+  return (Math.round(n / 100000) / 10).toString().replace(/\.0$/, '') + 'M';
+};
+const viewsHTML = it => `<span class="views-badge" title="${fmt(it.views || 0)} مشاهدة" aria-label="${fmt(it.views || 0)} مشاهدة">${ico('eye')}<b>${fmtCompact(it.views)}</b></span>`;
 const verBadge = it => it.verified ? `<span class="vchip ok">${ico('shield')}موثّق</span>` : it.ownership_doc ? `<span class="vchip wait">مستند قيد المراجعة</span>` : `<a class="vchip no" href="#/edit/${it.type}/${it.id}">ارفع مستند الملكية</a>`;
 const specHTML = it => specs(it).filter(Boolean).map(([i, t]) => `<span>${ico(i)}${esc(t)}</span>`).join('');
 function stripSpecsHTML(it) {
@@ -872,17 +916,61 @@ function placeholderHTML(type, compact = false) {
   const car = type === 'car';
   const uidPh = ++placeholderSeq;
   const scene = car
-    ? `<defs><linearGradient id="phCarBody-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFEFA"/><stop offset=".48" stop-color="#EAF4EF"/><stop offset="1" stop-color="#A9CFC2"/></linearGradient><linearGradient id="phCarGlass-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#0A7A6B"/><stop offset="1" stop-color="#032F2B"/></linearGradient><linearGradient id="phCarSwoosh-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FF9A5C"/><stop offset="1" stop-color="#F06423"/></linearGradient></defs>
-       <path d="M12 132C76 72 176 30 308 22c-54 20-96 48-126 84-38 10-96 16-170 26Z" fill="url(#phCarSwoosh-${uidPh})" opacity=".92"/>
-       <path d="M8 104h58M2 118h72M18 90h44" stroke="#FFF8EC" stroke-width="4" stroke-linecap="round" opacity=".55"/>
-       <path d="M34 128c8-18 28-27 58-31l34-24c13-10 30-15 52-15h28c24 0 44 9 60 27l18 18c20 4 31 12 34 25 1 8-5 13-16 13H51c-12 0-20-5-17-13Z" fill="url(#phCarBody-${uidPh})"/>
-       <path d="M105 96l29-21c10-7 23-11 39-11h5v32h-73Zm87-32h15c18 0 33 7 46 21l11 11h-72V64Z" fill="url(#phCarGlass-${uidPh})"/>
-       <path d="M58 112c54-16 128-18 214-5l-12 12c-68-8-132-6-190 5Z" fill="url(#phCarSwoosh-${uidPh})"/>
-       <path d="M42 130c42-8 88-11 138-9" fill="none" stroke="#075E54" stroke-width="5" stroke-linecap="round" opacity=".72"/>
-       <path d="M286 108l24 4-6 10h-22Z" fill="#FFD9A8"/>
-       <circle cx="94" cy="139" r="22" fill="#032F2B"/><circle cx="94" cy="139" r="13" fill="none" stroke="#F06423" stroke-width="5"/><path d="M94 128v22M83 139h22M86 131l16 16M102 131l-16 16" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round"/>
-       <circle cx="252" cy="139" r="22" fill="#032F2B"/><circle cx="252" cy="139" r="13" fill="none" stroke="#F06423" stroke-width="5"/><path d="M252 128v22M241 139h22M244 131l16 16M260 131l-16 16" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round"/>
-       <path d="M24 160h272" stroke="#032F2B" stroke-width="5" stroke-linecap="round" opacity=".38"/>`
+    ? `<defs>
+        <linearGradient id="phCarBody-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFEFA"/><stop offset=".42" stop-color="#F3E9D8"/><stop offset=".72" stop-color="#FF9A5C"/><stop offset="1" stop-color="#D94F16"/></linearGradient>
+        <linearGradient id="phCarSide-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#F06423"/><stop offset=".55" stop-color="#B83A12"/><stop offset="1" stop-color="#075E54"/></linearGradient>
+        <linearGradient id="phCarGlass-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A7A6B"/><stop offset=".45" stop-color="#032F2B"/><stop offset="1" stop-color="#010F0E"/></linearGradient>
+        <linearGradient id="phCarBlade-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFD9A8"/><stop offset=".55" stop-color="#F06423"/><stop offset="1" stop-color="#8F2D0E"/></linearGradient>
+      </defs>
+      <!-- خلفية سرعة حادة -->
+      <path d="M-10 146 L132 18 L196 18 L62 146 Z" fill="#FFF8EC" opacity=".07"/>
+      <path d="M196 164 L330 38 L330 82 L244 164 Z" fill="#F06423" opacity=".18"/>
+      <path d="M4 52h74M0 68h92M14 84h58M238 34h76M252 48h58" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round" opacity=".34"/>
+      <path d="M18 158 L302 158 L278 168 L42 168 Z" fill="#010F0E" opacity=".42"/>
+      <!-- جناح خلفي -->
+      <path d="M238 58 L306 42 L314 52 L252 70 Z" fill="#032F2B"/>
+      <path d="M258 66 L270 88 L258 90 L248 70 Z" fill="#032F2B"/>
+      <!-- جسم رياضي أمامي ثلاثي منخفض وحاد -->
+      <path d="M28 126 L38 96 L72 78 L118 48 Q138 35 168 36 L214 42 L252 68 L292 82 L306 104 L298 132 L268 140 L246 140 A30 30 0 0 0 188 140 L112 140 A34 34 0 0 0 44 140 L30 136 Z" fill="url(#phCarBody-${uidPh})"/>
+      <path d="M154 78 L214 58 L252 68 L292 82 L306 104 L298 132 L268 140 L246 140 A30 30 0 0 0 188 140 L150 140 Z" fill="url(#phCarSide-${uidPh})" opacity=".92"/>
+      <!-- زجاج وقمرة -->
+      <path d="M92 76 L128 50 Q142 42 164 42 L202 46 L226 62 L188 76 Z" fill="url(#phCarGlass-${uidPh})"/>
+      <path d="M132 52 L112 74 L146 74 L166 46 Z" fill="#FFF8EC" opacity=".20"/>
+      <path d="M188 76 L226 62 L246 76 L214 84 Z" fill="#032F2B"/>
+      <!-- غطاء محرك وخطوط حادة -->
+      <path d="M52 92 L118 76 L150 82 L84 104 Z" fill="#FFFEFA" opacity=".72"/>
+      <path d="M78 88 L150 78 L132 94 L66 104 Z" fill="url(#phCarBlade-${uidPh})"/>
+      <path d="M112 82 L166 76 L142 92 L98 98 Z" fill="#032F2B" opacity=".82"/>
+      <path d="M150 84 L226 70 L252 82 L176 98 Z" fill="#FFF8EC" opacity=".28"/>
+      <!-- مصابيح عدوانية -->
+      <path d="M38 98 L72 88 L82 98 L58 112 L40 110 Z" fill="#032F2B"/>
+      <path d="M46 100 L68 94 L72 99 L54 107 Z" fill="#FFD9A8"/>
+      <path d="M116 94 L154 88 L146 104 L112 106 Z" fill="#032F2B"/>
+      <path d="M122 96 L146 92 L141 100 L120 101 Z" fill="#FFD9A8"/>
+      <!-- شبك وفتحات هواء -->
+      <path d="M42 118 L126 110 L140 126 L58 136 L38 130 Z" fill="#010F0E"/>
+      <path d="M52 121 L118 115 L126 124 L62 130 Z" fill="none" stroke="#F06423" stroke-width="3"/>
+      <path d="M58 126h58M66 120l8 9M88 118l8 10M110 116l7 9" stroke="#FFF8EC" stroke-width="2" opacity=".55"/>
+      <path d="M196 104 L252 92 L274 108 L238 126 L204 124 Z" fill="#010F0E" opacity=".88"/>
+      <path d="M206 108 L246 99 L260 108 L236 119 L210 118 Z" fill="#075E54"/>
+      <path d="M160 108 L196 102 L188 132 L158 136 Z" fill="#032F2B" opacity=".78"/>
+      <!-- مرايا وحواف -->
+      <path d="M88 68 L70 60 L64 70 L82 78 Z" fill="#032F2B"/>
+      <path d="M224 58 L246 50 L250 60 L230 68 Z" fill="#032F2B"/>
+      <path d="M30 134 L104 140 M196 140 L298 132" stroke="#FFF8EC" stroke-width="4" stroke-linecap="round" opacity=".75"/>
+      <path d="M146 136 L188 132 L196 140 L150 142 Z" fill="#010F0E"/>
+      <!-- عجلات مفصلة -->
+      <g>
+        <circle cx="78" cy="140" r="31" fill="#010F0E"/><circle cx="78" cy="140" r="22" fill="none" stroke="#F06423" stroke-width="4"/>
+        <path d="M78 120v40M58 140h40M64 126l28 28M92 126l-28 28" stroke="#FFF8EC" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="78" cy="140" r="7" fill="#FFD9A8"/>
+      </g>
+      <g>
+        <circle cx="246" cy="140" r="27" fill="#010F0E"/><circle cx="246" cy="140" r="19" fill="none" stroke="#FF9A5C" stroke-width="4"/>
+        <path d="M246 123v34M229 140h34M234 128l24 24M258 128l-24 24" stroke="#FFF8EC" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="246" cy="140" r="6" fill="#FFD9A8"/>
+      </g>
+      <path d="M18 162h284" stroke="#F06423" stroke-width="4" stroke-linecap="round" opacity=".9"/>`
     : `<defs><linearGradient id="phHomeA-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFF8EC"/><stop offset="1" stop-color="#DCEFE8"/></linearGradient><linearGradient id="phHomeB-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#BFE3D8"/><stop offset="1" stop-color="#7FB8AD"/></linearGradient></defs>
        <circle cx="266" cy="36" r="23" fill="#FF9A5C" opacity=".92"/><circle cx="266" cy="36" r="37" fill="#FF9A5C" opacity=".14"/>
        <path d="M28 154h264" stroke="#F06423" stroke-width="7" stroke-linecap="round"/>
@@ -895,13 +983,12 @@ function placeholderHTML(type, compact = false) {
        <path d="M38 132c18-8 34-10 50-5M232 132c16-6 32-5 48 2" fill="none" stroke="#FFF8EC" stroke-width="4" opacity=".35" stroke-linecap="round"/>`;
   return `<span class="media-placeholder ${car ? 'is-car' : 'is-home'} ${compact ? 'is-compact' : ''}" role="img" aria-label="${car ? 'سيارة بدون صورة' : 'عقار بدون صورة'}">
     <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs><linearGradient id="phg-${car ? 'car' : 'home'}-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A7A6B"/><stop offset=".62" stop-color="#075E54"/><stop offset="1" stop-color="#032F2B"/></linearGradient></defs><rect width="320" height="180" fill="url(#phg-${car ? 'car' : 'home'}-${uidPh})"/><circle cx="24" cy="18" r="58" fill="#FFF8EC" opacity=".08"/><circle cx="308" cy="168" r="76" fill="#F06423" opacity=".15"/><path d="M0 158c58-20 112-28 168-22 58 6 104 2 152-16v60H0Z" fill="#032F2B" opacity=".22"/>${scene}</svg>
-    ${compact ? '' : `<span class="ph-brand"><b>مباشر</b><small>${car ? 'صورة السيارة قريباً' : 'صورة العقار قريباً'}</small></span>`}
   </span>`;
 }
 function mediaHTML(it) {
   const imgs = it.images || [];
   if (!imgs.length) return placeholderHTML(it.type);
-  return `<span class="slide-stack" data-slide-stack>${imgs.map((u, i) => `<img class="card-slide ${i ? '' : 'on'}" ${i ? `data-src="${esc(u)}"` : `src="${esc(u)}"`} alt="${esc(it.title)}" loading="lazy" decoding="async">`).join('')}</span>${imgs.length > 1 ? `<span class="photo-count">${ico('eye')}${imgs.length}</span>` : ''}`;
+  return `<span class="slide-stack" data-slide-stack>${imgs.map((u, i) => `<img class="card-slide ${i ? '' : 'on'}" ${i ? `data-src="${esc(u)}"` : `src="${esc(u)}"`} alt="${esc(it.title)}" loading="lazy" decoding="async">`).join('')}</span>${imgs.length > 1 ? `<span class="photo-count">${ico('image')}${imgs.length}</span>` : ''}`;
 }
 function advanceCard(card) {
   const slides = $$('.card-slide', card);
@@ -985,12 +1072,12 @@ function card(it) {
   if (lay === 'list') {
     return `<a class="card reveal card--list" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
       <div class="thumb">${mediaHTML(it)}
-        <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}
-        ${dots}</div>
+        <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}${viewsHTML(it)}
+        ${dots}${btnPrev}</div>
       <div class="cb cb--list">
         <div class="list-top">
           <h3 class="list-title">${esc(it.title)}</h3>
-          <div class="card-actions list-actions">${btnFav}${btnCmp}${btnPrev}</div>
+          <div class="card-actions list-actions">${btnFav}${btnCmp}</div>
         </div>
         <div class="list-middle">
           <div class="loc">${ico('pin')}${esc(it.location)}</div>
@@ -1006,7 +1093,7 @@ function card(it) {
   // ===== العروض الأخرى (grid / medium): زي الأصل — الختم والأزرار على الصورة، السعر فوق =====
   return `<a class="card reveal card--${lay}" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
     <div class="thumb">${mediaHTML(it)}
-      <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}
+      <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}${viewsHTML(it)}
       ${dots}
       ${btnPrev}</div>
     <div class="cb"><div class="price">${price(it)}</div>
@@ -1234,7 +1321,7 @@ function expandHTML(it) {
       ${imgs.length > 1 ? `<button type="button" class="gal-nav next" data-gal-nav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gal-nav prev" data-gal-nav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gal-count" data-gal-count>1 / ${imgs.length}</span>` : ''}
       ${sealHTML(it)}
     </div>
-    ${imgs.length > 1 ? `<div class="expand-thumbs" data-thumbs>${imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
+    ${imgs.length > 1 ? `<div class="expand-thumbs" data-thumbs>${imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}
     <div class="expand-info">
       <div class="expand-price-row"><div class="big">${price(it)}</div></div>
       <h3>${esc(it.title)}</h3>
@@ -1527,7 +1614,7 @@ function viewHome() {
   const ICON = { grid: 'grid', medium: 'list', list: 'list' };
   const gridCls = S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : '';
   $('#view').innerHTML = `
-  <section class="hero"><div class="wrap"><div>
+  <section class="hero reveal"><div class="wrap"><div>
     <h1>من البائع إلى المشتري، بدون وسيط</h1>
     <p class="lead">اعرض عقارك أو سيارتك، أو تصفّح العروض وتواصل مع صاحبها مباشرة. بلا عمولات ولا انتظار.</p>
     <div class="seg" role="tablist"><button class="on" data-seg="real-estate">${ico('building')}عقارات</button><button data-seg="cars">${ico('car')}سيارات</button></div>
@@ -1538,17 +1625,17 @@ function viewHome() {
     <div class="line"><b></b><i></i><b></b></div>
     <div class="pair"><span class="n">${caCount}</span><div><b>سيارة معروضة</b><small>جديدة ومستعملة</small></div></div>
   </div></div></section>
-  <section class="sec home-sec home-sec--realestate" data-glow-section><div class="wrap"><div class="sh"><div><h2 data-home-title="real_estate">${S.homeMode.real_estate === 'rated' ? 'العقارات الأعلى تقييماً' : 'أحدث العقارات'}</h2></div><div class="sh-actions">
+  <section class="sec home-sec home-sec--realestate reveal" id="homeRealEstate" data-glow-section><div class="wrap"><div class="sh"><div><h2 data-home-title="real_estate">${S.homeMode.real_estate === 'rated' ? 'العقارات الأعلى تقييماً' : 'أحدث العقارات'}</h2></div><div class="sh-actions">
       ${homeModeControlHTML('real_estate')}
       ${layoutControlHTML()}
       <a class="btn btn-o" href="#/real-estate">كل العقارات</a></div></div>
     <div class="grid ${gridCls}" data-grid="real_estate" data-wheel="real_estate">${homeItems('real_estate').map(card).join('') || empty('لا توجد عقارات بعد', 'كن أول من يعرض عقاراً.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
-  <section class="sec alt home-sec home-sec--cars" data-glow-section><div class="wrap"><div class="sh"><div><h2 data-home-title="car">${S.homeMode.car === 'rated' ? 'السيارات الأعلى تقييماً' : 'أحدث السيارات'}</h2></div><div class="sh-actions">
+  <section class="sec alt home-sec home-sec--cars reveal" id="homeCars" data-glow-section><div class="wrap"><div class="sh"><div><h2 data-home-title="car">${S.homeMode.car === 'rated' ? 'السيارات الأعلى تقييماً' : 'أحدث السيارات'}</h2></div><div class="sh-actions">
       ${homeModeControlHTML('car')}
       ${layoutControlHTML()}
       <a class="btn btn-o" href="#/cars">كل السيارات</a></div></div>
     <div class="grid ${gridCls}" data-grid="car" data-wheel="car">${homeItems('car').map(card).join('') || empty('لا توجد سيارات بعد', 'كن أول من يعرض سيارة.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
-  <section class="sec"><div class="wrap"><div class="sh"><h2>كيف تعمل مباشر</h2></div><div class="steps">
+  <section class="sec reveal"><div class="wrap"><div class="sh"><h2>كيف تعمل مباشر</h2></div><div class="steps">
     <div class="step">${ico('plus')}<h3>انشر إعلانك</h3><p>أضف الصور والسعر والمواصفات في دقائق، والنشر مجاني.</p></div>
     <div class="step">${ico('search')}<h3>ابحث وقارن</h3><p>فلترة بالسعر والمواصفات، وحفظ ما يعجبك في المفضلة.</p></div>
     <div class="step">${ico('chat')}<h3>تواصل مباشرة</h3><p>اتصل بالبائع أو راسله من صفحة الإعلان واتفقا بينكما.</p></div></div>
@@ -1615,14 +1702,14 @@ async function viewBrowse(type) {
     if (!(location.hash || '').startsWith(type === 'car' ? '#/cars' : '#/real-estate')) return;
   }
   $('#view').innerHTML = `<div class="page browse-page browse-page--${type}"><div class="wrap">
-  <header class="browse-hero"><div class="browse-hero-copy"><span class="browse-eyebrow">${ico(T.icon)} مباشر · من المالك إليك</span><h1>كل ${T.label}</h1><p class="sub">${type === 'car' ? 'سيارات جديدة ومستعملة من أصحابها مباشرة، بلا وسيط ولا عمولة.' : 'شقق وفلل وأراضٍ ومحلات للبيع والإيجار من أصحابها مباشرة.'}</p></div><div class="browse-hero-stat"><b>${S.counts[type] ?? S.items[type].length}</b><span>إعلان متاح</span><small>ابحث، فلتر، وقارن براحتك</small></div></header>
+  <header class="browse-hero reveal"><div class="browse-hero-copy"><span class="browse-eyebrow">${ico(T.icon)} مباشر · من المالك إليك</span><h1>كل ${T.label}</h1><p class="sub">${type === 'car' ? 'سيارات جديدة ومستعملة من أصحابها مباشرة، بلا وسيط ولا عمولة.' : 'شقق وفلل وأراضٍ ومحلات للبيع والإيجار من أصحابها مباشرة.'}</p></div><div class="browse-hero-stat"><b>${S.counts[type] ?? S.items[type].length}</b><span>إعلان متاح</span><small>ابحث، فلتر، وقارن براحتك</small></div></header>
   <div class="browse"><form class="filters" id="ff" aria-label="فلاتر البحث"><div class="filters-head"><div><h3>${ico('sliders')} الفلترة</h3><p>تتحدث النتائج فوراً</p></div><div class="filters-head-actions"><button type="button" class="btn btn-s" id="rs">مسح</button><button type="button" class="filters-close" id="filterClose" aria-label="إغلاق الفلاتر">${ico('x')}</button></div></div>
     <div class="f filter-search"><label>بحث سريع</label><input class="in" name="q" value="${esc(S.q)}" placeholder="عنوان، ماركة، مدينة…"></div>
     <div class="f"><label>المدينة / المنطقة</label><input class="in" name="loc" placeholder="مثال: الخرطوم"></div>
     <div class="two"><div class="f"><label>السعر من</label><input class="in" type="number" min="0" name="pmin" placeholder="0"></div><div class="f"><label>السعر إلى</label><input class="in" type="number" min="0" name="pmax" placeholder="بدون حد"></div></div>
     ${FILTERS[type]()}
     <button type="submit" class="btn btn-p filters-apply">عرض النتائج</button></form>
-  <div class="browse-results"><div class="bar"><button type="button" class="btn btn-o ftog" id="ft" aria-expanded="false">${ico('sliders')}الفلترة</button><span class="cnt" id="cnt"></span><button type="button" class="btn btn-o btn-s" id="shareSearch">${ico('share')}مشاركة البحث</button>
+  <div class="browse-results reveal"><div class="bar"><button type="button" class="btn btn-o ftog" id="ft" aria-expanded="false">${ico('sliders')}الفلترة</button><span class="cnt" id="cnt"></span><button type="button" class="btn btn-o btn-s" id="shareSearch">${ico('share')}مشاركة البحث</button>
     ${layoutControlHTML()}<select class="in" id="sort" aria-label="الترتيب"><option value="new">الأحدث</option><option value="low">الأرخص</option><option value="high">الأغلى</option></select></div>
     <div class="active-filters" id="activeFilters" hidden></div>
     <div class="grid ${S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : ''}" id="res"></div></div></div></div></div>`;
@@ -1657,6 +1744,7 @@ async function viewBrowse(type) {
   const writeURL = (v) => {
     const p = new URLSearchParams();
     Object.entries(v).forEach(([k, val]) => { if (val !== '' && val != null && !(k === 'sort' && val === 'new')) p.set(k, val); });
+    p.set('layout', S.layout || 'grid');
     const qs = p.toString();
     try { history.replaceState(null, '', location.pathname + location.search + '#/' + pathFor + (qs ? '?' + qs : '')); } catch { }
   };
@@ -1664,6 +1752,11 @@ async function viewBrowse(type) {
     const qs = location.hash.split('?')[1]; if (!qs) return;
     new URLSearchParams(qs).forEach((val, k) => {
       if (k === 'sort') { if ([...$('#sort').options].some(o => o.value === val)) $('#sort').value = val; }
+      else if (k === 'layout' && ['grid', 'medium', 'list'].includes(val)) {
+        S.layout = val;
+        const res = $('#res'); if (res) { res.classList.remove('list', 'medium'); if (val !== 'grid') res.classList.add(val); }
+        $$('[data-layout-choice]').forEach(b => { const on = b.dataset.layoutChoice === val; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      }
       else if (names.has(k)) ff.elements[k].value = val;
     });
   };
@@ -1696,10 +1789,18 @@ async function viewBrowse(type) {
   });
   ff.oninput = run; ff.onchange = run; ff.onsubmit = e => { e.preventDefault(); ff.classList.remove('open'); $('#ft')?.setAttribute('aria-expanded','false'); $('#res')?.scrollIntoView({ behavior:'smooth', block:'start' }); }; $('#sort').onchange = run; $('#rs').onclick = reset;
   $('#shareSearch').onclick = async () => {
+    const v = Object.fromEntries(new FormData(ff)); v.sort = $('#sort').value; writeURL(v);
     const url = location.href;
-    try { if (navigator.share) await navigator.share({ title: 'مباشر - ' + T.label, url }); else { await navigator.clipboard.writeText(url); toast('تم نسخ رابط البحث'); } } catch { }
+    const data = { title: 'مباشر - بحث ' + T.label, text: 'شوف نتائج البحث دي في مباشر', url };
+    try {
+      if (navigator.share && (!navigator.canShare || navigator.canShare(data))) await navigator.share(data);
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url); toast('تم نسخ رابط البحث، شاركه مع أي زول'); }
+      else prompt('انسخ رابط البحث:', url);
+    } catch (x) { if (!x || x.name !== 'AbortError') toast('تعذّرت المشاركة، انسخ الرابط من شريط العنوان', true); }
   };
-  $('#ft').onclick = () => { const open = ff.classList.toggle('open'); $('#ft').setAttribute('aria-expanded', open); }; const fc = $('#filterClose'); if (fc) fc.onclick = () => { ff.classList.remove('open'); $('#ft')?.setAttribute('aria-expanded','false'); }; bindLayoutControls(); readURL(); run();
+  $('#ft').onclick = () => { const open = ff.classList.toggle('open'); $('#ft').setAttribute('aria-expanded', open); }; const fc = $('#filterClose'); if (fc) fc.onclick = () => { ff.classList.remove('open'); $('#ft')?.setAttribute('aria-expanded','false'); }; bindLayoutControls();
+  $$('[data-layout-choice]').forEach(b => b.onclick = () => { setLayout(b.dataset.layoutChoice); const v = Object.fromEntries(new FormData(ff)); v.sort = $('#sort').value; writeURL(v); });
+  readURL(); run(); reveal();
 }
 
 // ===== إضافة إعلان =====
@@ -1729,7 +1830,7 @@ async function viewAdd(edit) {
     <div class="full"><label class="drop" for="imgs">${ico('upload')}<br><b>اضغط لإضافة صور</b><br><small>حتى 6 صور — سيُطلب منك تحديد الجزء الظاهر من كل صورة</small></label><input type="file" id="imgs" accept="image/*" multiple class="sr"><div class="prev" id="prev"></div></div>
     <div class="err full" id="addErr" role="alert"></div><button class="btn btn-p full" type="submit">${edit ? 'احفظ التعديلات' : 'انشر الإعلان'}</button></div></form></div></div>`;
   $$('[data-t]').forEach(b => b.onclick = () => { type = b.dataset.t; $$('[data-t]').forEach(x => { x.classList.toggle('on', x === b); x.style.color = x === b ? 'var(--brand-d)' : 'var(--mut)'; }); $('#dyn').innerHTML = dyn(); docHint(); });
-  const draw = () => { $('#prev').innerHTML = kept.map((u, i) => `<div><img src="${esc(u)}" alt=""><button type="button" data-rk="${i}" aria-label="حذف الصورة">×</button></div>`).join('') + files.map((f, i) => `<div><img src="${URL.createObjectURL(f)}" alt=""><button type="button" data-rm="${i}" aria-label="حذف الصورة">×</button></div>`).join(''); $$('[data-rk]').forEach(b => b.onclick = () => { kept.splice(+b.dataset.rk, 1); draw(); }); $$('[data-rm]').forEach(b => b.onclick = () => { files.splice(+b.dataset.rm, 1); draw(); }); };
+  const draw = () => { $('#prev').innerHTML = kept.map((u, i) => `<div><img src="${esc(u)}" alt="" loading="lazy" decoding="async"><button type="button" data-rk="${i}" aria-label="حذف الصورة">×</button></div>`).join('') + files.map((f, i) => `<div><img src="${URL.createObjectURL(f)}" alt=""><button type="button" data-rm="${i}" aria-label="حذف الصورة">×</button></div>`).join(''); $$('[data-rk]').forEach(b => b.onclick = () => { kept.splice(+b.dataset.rk, 1); draw(); }); $$('[data-rm]').forEach(b => b.onclick = () => { files.splice(+b.dataset.rm, 1); draw(); }); };
   // ===== [جديد] مستند إثبات الملكية =====
   const docHint = () => { $('#dochint').textContent = (type === 'car' ? 'رخصة السيارة أو شهادة الملكية' : 'صك الأرض أو شهادة البحث أو عقد الملكية') + ' — بعد مراجعة الإدارة يظهر إعلانك بختم «موثّق» ليعرف المشتري أنك المالك. لا يراه أحد غير الإدارة.'; };
   const drawDoc = () => {
@@ -1842,7 +1943,7 @@ async function viewAccount() {
             <div><b>${all.length}</b><span>كل الإعلانات</span></div><div><b>${published}</b><span>منشور الآن</span></div>
             <div><b>${verified}</b><span>موثّق</span></div><div><b>${fmt(views)}</b><span>مشاهدة</span></div>
           </div>` + (all.length ? `<div class="account-list">${all.map(it => `<article class="li account-li">
-            <a class="account-li-media" href="detail.html?type=${it.type}&id=${it.id}">${it.images?.[0] ? `<img src="${esc(it.images[0])}" alt="">` : placeholderHTML(it.type,true)}${sealHTML(it)}</a>
+            <a class="account-li-media" href="detail.html?type=${it.type}&id=${it.id}">${it.images?.[0] ? `<img src="${esc(it.images[0])}" alt="" loading="lazy" decoding="async">` : placeholderHTML(it.type,true)}${sealHTML(it)}${viewsHTML(it)}</a>
             <div class="t"><b>${esc(it.title)}</b><small>${price(it)} · ${TYPES[it.type].one} · ${ico('eye')} ${it.views} مشاهدة · ${it.is_hidden ? 'مخفي من الإدارة' : it.status === 'available' ? 'منشور' : 'مغلق'}</small>${verBadge(it)}</div>
             <div class="li-rate">${ratingMiniHTML(it.type, it.id)}</div>
             <div class="account-li-actions">
@@ -2860,7 +2961,7 @@ async function viewDetail() {
   <div class="crumb"><a href="index.html#/">الرئيسية</a>${ico('arrowL')}<a href="index.html#/${type === 'car' ? 'cars' : 'real-estate'}">${T.label}</a>${ico('arrowL')}<span>${esc(it.title)}</span></div>
   <div class="dg"><div>
     <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">`  : placeholderHTML(type)}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount">1 / ${imgs.length}</span>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}${sealHTML(it)}</div>
-      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<button class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}</div>
+      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<button class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}</div>
     <div class="panel mobile-summary"><div class="big">${price(it)}</div><h1>${esc(it.title)}</h1><div class="loc">${ico('pin')}${esc(it.location)}</div>${sealBox}</div>
     <div class="panel" style="margin-top:16px"><h2>التفاصيل</h2><div class="sg">${rows.filter(r => r[2] != null && r[2] !== '').map(([i, l, v]) => `<div>${ico(i)}<span><small>${l}</small><b>${esc(v)}</b></span></div>`).join('')}</div></div>
     ${it.description ? `<div class="panel"><h2>الوصف</h2><p>${esc(it.description).replace(/\n/g, '<br>')}</p></div>` : ''}
@@ -2871,7 +2972,7 @@ async function viewDetail() {
     <div class="panel" id="seller"><h2>التواصل مع البائع</h2>${isOwner ? `<p style="margin-bottom:12px">هذا إعلانك.</p><div class="row"><a class="btn btn-p" href="index.html#/edit/${type}/${it.id}">تعديل الإعلان</a><a class="btn btn-o" href="index.html#/account">حسابي</a></div>` : `<p style="color:var(--mut);margin-bottom:12px">سجّل دخولك لتظهر لك وسائل التواصل مع البائع.</p><button class="btn btn-p btn-w" id="showC">${ico('phone')}إظهار وسائل التواصل</button>`}</div></aside></div></div>${isOwner ? '' : `<div class="mobile-contact"><div class="mc-price">${price(it)}</div><button type="button" class="btn btn-p" id="mobileContact">${ico('phone')}تواصل مع البائع</button></div>`}</div>`;
   initGallery(imgs, it.title);
   $('#dfav').classList.toggle('on', S.favs.has(k));
-  $('#shr').onclick = async () => { try { if (navigator.share) await navigator.share({ title: it.title, url: location.href }); else { await navigator.clipboard.writeText(location.href); toast('تم نسخ الرابط'); } } catch { } };
+  $('#shr').onclick = async () => { const data = { title: it.title, text: 'شوف الإعلان ده في مباشر', url: location.href }; try { if (navigator.share && (!navigator.canShare || navigator.canShare(data))) await navigator.share(data); else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(location.href); toast('تم نسخ الرابط'); } else prompt('انسخ الرابط:', location.href); } catch (x) { if (!x || x.name !== 'AbortError') toast('تعذّرت المشاركة، انسخ الرابط من شريط العنوان', true); } };
   syncCmpUI();
   $('.dg').insertAdjacentHTML('afterend', '<section class="similar" id="simWrap" hidden></section>');
   initUI(); reveal();
@@ -2907,13 +3008,15 @@ const __loaderStarted = performance.now();
 function hideLoader() {
   const loader = document.getElementById('appLoader');
   if (!loader || loader.classList.contains('done')) return;
-  const wait = Math.max(0, 650 - (performance.now() - __loaderStarted));
+  const wait = Math.max(0, 420 - (performance.now() - __loaderStarted));
   setTimeout(() => {
     loader.classList.add('done');
     document.body.classList.add('app-ready');
-    setTimeout(() => loader.remove(), 520);
+    setTimeout(() => loader.remove(), 460);
   }, wait);
 }
+
+setTimeout(hideLoader, 2800);
 
 // ===== التشغيل =====
 (async function init() {
@@ -2953,10 +3056,16 @@ function hideLoader() {
 
   initUI(); reveal();
 
+  let glowRaf = null, glowEvent = null;
   document.addEventListener('pointermove', e => {
-    const b = e.target.closest('.btn'); if (!b) return;
-    const r = b.getBoundingClientRect();
-    b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
-    b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+    glowEvent = e;
+    if (glowRaf) return;
+    glowRaf = requestAnimationFrame(() => {
+      glowRaf = null; const ev = glowEvent; if (!ev) return;
+      const b = ev.target.closest && ev.target.closest('.btn'); if (!b) return;
+      const r = b.getBoundingClientRect();
+      b.style.setProperty('--mx', ((ev.clientX - r.left) / r.width * 100) + '%');
+      b.style.setProperty('--my', ((ev.clientY - r.top) / r.height * 100) + '%');
+    });
   }, { passive: true });
 })();
