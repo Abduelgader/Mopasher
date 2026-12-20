@@ -2123,3 +2123,105 @@ h1,h2,h3,.logo,.price,.big,.pair .n{letter-spacing:0!important}
   .list-actions .hover-cta{display:grid;width:28px;height:28px}
   .card .hover-cta{font-size:.58rem;padding:2px 6px}
 }
+
+/* ============================================================
+   نافذة تفاصيل أمامية في المنتصف + مقياس هاتف أوضح
+   ============================================================ */
+body.expand-open{overflow:hidden}
+.expand-panel{
+  position:fixed;inset:0;z-index:130;
+  display:grid;place-items:center;
+  padding:14px;margin:0;
+  background:rgba(3,47,43,.58);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border:0;border-radius:0;box-shadow:none;overflow:hidden;
+  animation:expandBackdrop .25s var(--ease)
+}
+@keyframes expandBackdrop{from{opacity:0}to{opacity:1}}
+.expand-sheet{
+  width:min(560px,100%);max-height:92dvh;overflow-y:auto;
+  background:var(--surface);border:1px solid rgba(255,255,255,.65);
+  border-radius:24px;box-shadow:0 32px 80px -30px rgba(0,0,0,.65);
+  animation:expandSheetIn .34s var(--ease);
+  scrollbar-width:thin
+}
+@keyframes expandSheetIn{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
+.expand-panel.closing{animation:expandBackdrop .22s var(--ease) reverse}
+.expand-panel.closing .expand-sheet{animation:expandSheetOut .22s var(--ease) forwards}
+@keyframes expandSheetOut{to{opacity:0;transform:translateY(16px) scale(.98)}}
+.expand-gal{
+  position:relative;min-height:0;aspect-ratio:16/10;
+  border-radius:24px 24px 0 0;overflow:hidden;
+  background:linear-gradient(135deg,var(--brand-t),#FFF0E7)
+}
+.expand-gal img{
+  width:100%;height:100%;max-height:none;display:block;
+  object-fit:cover;object-position:center
+}
+.expand-gal .seal{bottom:10px;inset-inline-start:10px}
+.expand-close{
+  top:10px;inset-inline-end:10px;width:36px;height:36px;z-index:3;
+  background:rgba(255,254,250,.94);box-shadow:0 8px 20px -10px rgba(0,0,0,.55)
+}
+.expand-thumbs{
+  display:flex;gap:6px;padding:8px 12px 0;margin:0;
+  overflow-x:auto;scrollbar-width:none
+}
+.expand-thumbs::-webkit-scrollbar{display:none}
+.expand-thumbs button{width:54px;height:40px;border-radius:10px;flex:none}
+.expand-thumbs button.on{border-color:var(--hot)}
+.expand-info{padding:14px 16px 16px;gap:7px}
+.expand-price-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.expand-price-row .seal{position:static}
+.expand-info .big{font-size:1.38rem;line-height:1.25}
+.expand-info h3{font-size:1.06rem;line-height:1.45}
+.expand-info .loc{font-size:.84rem}
+.expand-info .specs{font-size:.8rem;gap:6px;padding-top:8px}
+.expand-info .desc{font-size:.87rem;line-height:1.65;max-height:104px;overflow:auto}
+.expand-info .row{gap:8px;padding-top:8px;margin-top:4px}
+.expand-info .row .btn{min-height:44px}
+
+@media (max-width:820px){
+  html{font-size:15px}
+  .expand-panel{padding:10px;place-items:center}
+  .expand-sheet{width:100%;max-height:90dvh;border-radius:22px}
+  .expand-gal{aspect-ratio:4/3;border-radius:22px 22px 0 0}
+  .expand-info{padding:12px 14px 14px}
+  .expand-info .big{font-size:1.24rem}
+  .expand-info h3{font-size:1rem}
+  .expand-info .row .btn{min-height:42px;padding-inline:12px}
+  /* مقياس تطبيق أوضح في الهاتف */
+  .wrap{padding-inline:9px}
+  .top .wrap{height:50px}
+  .logo{font-size:1.08rem}
+  .hero .wrap{padding-top:76px;padding-bottom:26px}
+  .hero h1{font-size:clamp(1.72rem,8.4vw,2.25rem)}
+  .hero p.lead{font-size:.9rem}
+  .sec{padding:24px 0}
+  .sh h2{font-size:1.18rem}
+  .home-sec .grid:not(.medium):not(.list).hscroll>*{flex-basis:min(72vw,276px)}
+  .home-sec .grid.medium.hscroll>*{flex-basis:clamp(140px,42%,168px);max-width:168px}
+  .grid.list .card{min-height:88px}
+  .grid.list .thumb{flex-basis:72px;width:72px;min-height:88px}
+  .grid.list .cb--list{min-height:88px;padding:7px 9px}
+  .cb,.grid.medium .card .cb{padding:8px}
+  .cb h3,.grid.medium .card h3{font-size:.82rem}
+  .price,.grid.medium .card .price{font-size:.92rem}
+  .card .card-actions .fav,.card .card-actions .cmpb,
+  .grid.medium .card .fav,.grid.medium .card .cmpb{width:29px;height:29px}
+  .list-actions .fav,.list-actions .cmpb,.list-actions .hover-cta{width:27px;height:27px}
+}
+
+/* صور محتواة داخل البطاقة، لا بيضاوية ولا خارج الإطار */
+.card .thumb,.card .thumb img{border-radius:0!important}
+.grid.list .card{padding:6px}
+.grid.list .thumb{
+  align-self:stretch;min-height:0;height:auto;
+  border-radius:12px!important;overflow:hidden
+}
+.grid.list .thumb img{border-radius:12px!important;object-fit:cover}
+@media (max-width:820px){
+  .grid.list .card{padding:5px}
+  .grid.list .thumb{border-radius:11px!important}
+  .grid.list .thumb img{border-radius:11px!important}
+}

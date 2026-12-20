@@ -968,13 +968,15 @@ document.addEventListener('click', e => {
 function findItem(type, id) { return (S.items[type] || []).find(i => String(i.id) === String(id)); }
 function expandHTML(it) {
   const imgs = it.images || [], k = it.type + ':' + it.id;
-  return `<div class="expand-inner">
+  return `<div class="expand-sheet" role="dialog" aria-modal="true" aria-label="تفاصيل ${esc(it.title)}">
     <div class="expand-gal" data-gal>
       <button type="button" class="expand-close" data-close aria-label="إغلاق">${ico('x')}</button>
       ${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}">` : ico(TYPES[it.type].icon)}
+      ${sealHTML(it)}
     </div>
+    ${imgs.length > 1 ? `<div class="expand-thumbs" data-thumbs>${imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
     <div class="expand-info">
-      <div class="big">${price(it)}</div>
+      <div class="expand-price-row"><div class="big">${price(it)}</div>${sealHTML(it)}</div>
       <h3>${esc(it.title)}</h3>
       <div class="loc">${ico('pin')}${esc(it.location)}</div>
       <div class="specs">${specHTML(it)}</div>
@@ -984,7 +986,7 @@ function expandHTML(it) {
         <button type="button" class="btn btn-o" data-close>${ico('x')}إغلاق</button>
       </div>
     </div>
-  </div>${imgs.length > 1 ? `<div class="expand-thumbs" data-thumbs>${imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-i="${i}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}`;
+  </div>`;
 }
 function openExpand(anchor, type, id) {
   closeExpand(true);
@@ -993,17 +995,19 @@ function openExpand(anchor, type, id) {
   const panel = document.createElement('div');
   panel.className = 'expand-panel'; panel.dataset.expandPanel = '1';
   panel.innerHTML = expandHTML(it);
-  anchor.insertAdjacentElement('afterend', panel);
+  document.body.appendChild(panel);
+  document.body.classList.add('expand-open');
+  panel.addEventListener('click', e => { if (e.target === panel) closeExpand(); });
   const thumbs = $('[data-thumbs]', panel), gal = $('[data-gal]', panel);
   if (thumbs) $$('button', thumbs).forEach(b => b.onclick = () => {
     const imgs = it.images || [];
-    gal.innerHTML = `<button type="button" class="expand-close" data-close aria-label="إغلاق">${ico('x')}</button><img src="${esc(imgs[b.dataset.i])}" alt="">`;
+    gal.innerHTML = `<button type="button" class="expand-close" data-close aria-label="إغلاق">${ico('x')}</button><img src="${esc(imgs[b.dataset.i])}" alt="${esc(it.title)}">${sealHTML(it)}`;
     bindClose(panel);
     $$('button', thumbs).forEach(x => x.classList.toggle('on', x === b));
   });
   bindClose(panel);
-  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  reveal(panel);
+  const closeBtn = $('.expand-close', panel);
+  if (closeBtn) closeBtn.focus({ preventScroll: true });
 }
 function bindClose(panel) {
   $$('[data-close]', panel).forEach(b => b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); closeExpand(); });
@@ -1011,10 +1015,12 @@ function bindClose(panel) {
 function closeExpand(instant = false) {
   const p = $('[data-expand-panel]');
   if (!p) { S.expanded = null; return; }
+  document.body.classList.remove('expand-open');
   if (instant || matchMedia('(prefers-reduced-motion:reduce)').matches) { p.remove(); S.expanded = null; return; }
   p.classList.add('closing');
   p.addEventListener('animationend', () => { p.remove(); S.expanded = null; }, { once: true });
 }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.expanded) closeExpand(); });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-expand]');
   if (!b) return;
