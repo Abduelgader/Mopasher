@@ -947,7 +947,7 @@ function placeholderHTML(type, compact = false) {
        <g fill="#FFF8EC" opacity=".9"><rect x="219" y="100" width="13" height="13" rx="3"/><rect x="240" y="100" width="13" height="13" rx="3"/><rect x="219" y="123" width="13" height="13" rx="3"/><rect x="240" y="123" width="13" height="13" rx="3"/></g>
        <path d="M148 154v-30c0-6 5-11 11-11s11 5 11 11v30Z" fill="#C94F18"/>`;
   return `<span class="media-placeholder ${car ? 'is-car' : 'is-home'} ${compact ? 'is-compact' : ''}" role="img" aria-label="${car ? 'سيارة بدون صورة' : 'عقار بدون صورة'}">
-    <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="phg-${car ? 'car' : 'home'}-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A7A6B"/><stop offset=".62" stop-color="#075E54"/><stop offset="1" stop-color="#032F2B"/></linearGradient></defs><rect width="320" height="180" fill="url(#phg-${car ? 'car' : 'home'}-${uidPh})"/><circle cx="24" cy="18" r="58" fill="#FFF8EC" opacity=".07"/><circle cx="308" cy="168" r="76" fill="#E88355" opacity=".12"/><path d="M0 158c58-20 112-28 168-22 58 6 104 2 152-16v60H0Z" fill="#032F2B" opacity=".2"/>${scene}</svg>
+    <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs><linearGradient id="phg-${car ? 'car' : 'home'}-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A7A6B"/><stop offset=".62" stop-color="#075E54"/><stop offset="1" stop-color="#032F2B"/></linearGradient></defs><rect width="320" height="180" fill="url(#phg-${car ? 'car' : 'home'}-${uidPh})"/><circle cx="24" cy="18" r="58" fill="#FFF8EC" opacity=".07"/><circle cx="308" cy="168" r="76" fill="#E88355" opacity=".12"/><path d="M0 158c58-20 112-28 168-22 58 6 104 2 152-16v60H0Z" fill="#032F2B" opacity=".2"/>${scene}</svg>
   </span>`;
 }
 function mediaHTML(it) {
@@ -964,13 +964,13 @@ function advanceCard(card) {
   const img = slides[next];
   if (!img.src && img.dataset.src) img.src = img.dataset.src;
   slides.forEach((x, n) => x.classList.toggle('on', n === next));
-  $$('.carousel i', card).forEach((d, n) => d.classList.toggle('on', n === next % 5));
+  $$('.photo-dots i', card).forEach((d, n) => d.classList.toggle('on', n === next));
   card.classList.add('slides-playing');
 }
 function resetCardSlides(card) {
   const slides = $$('.card-slide', card);
   slides.forEach((x, n) => x.classList.toggle('on', n === 0));
-  $$('.carousel i', card).forEach((d, n) => d.classList.toggle('on', n === 0));
+  $$('.photo-dots i', card).forEach((d, n) => d.classList.toggle('on', n === 0));
   card.classList.remove('slides-playing');
 }
 function initCardSlideshows() {
@@ -1022,7 +1022,7 @@ function card(it) {
   const k = it.type + ':' + it.id, on = S.favs.has(k), rent = it.deal_type === 'rent', cm = S.cmp.type === it.type && S.cmp.ids.includes(String(it.id));
   const tag = it.type === 'real_estate' ? `${L.prop[it.property_type] || ''} ${L.deal[it.deal_type] || ''}` : (L.cond[it.condition] || '');
   const imgs = it.images || [];
-  const dots = imgs.length > 1 ? `<div class="carousel">${imgs.slice(0, 5).map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : '';
+  const dots = imgs.length > 1 ? `<div class="photo-dots" aria-hidden="true">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : '';
   const lay = S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : 'grid';
   const closed = isClosedListing(it);
   const btnFav = closed ? '' : `<button type="button" class="fav ${on ? 'on' : ''}" data-fav="${k}" aria-pressed="${on}" aria-label="المفضلة">${ico('heart')}</button>`;
@@ -1285,10 +1285,9 @@ function expandHTML(it) {
   return `<div class="expand-sheet" role="dialog" aria-modal="true" aria-label="تفاصيل ${esc(it.title)}">
     <div class="expand-gal" data-gal>
       ${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}">` : placeholderHTML(it.type)}
-      ${imgs.length > 1 ? `<button type="button" class="gal-nav next" data-gal-nav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gal-nav prev" data-gal-nav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gal-count" data-gal-count>1 / ${imgs.length}</span>` : ''}
+      ${imgs.length > 1 ? `<button type="button" class="gal-nav next" data-gal-nav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gal-nav prev" data-gal-nav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gal-count" data-gal-count dir="ltr">1 / ${imgs.length}</span><div class="gal-dots" data-thumbs>${imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"></button>`).join('')}</div>` : ''}
       ${sealHTML(it)}${closedBadgeHTML(it)}
     </div>
-    ${imgs.length > 1 ? `<div class="expand-thumbs" data-thumbs>${imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}
     <div class="expand-info">
       <div class="expand-price-row"><div class="big">${price(it)}</div></div>
       <h3>${esc(it.title)}</h3>
@@ -1546,30 +1545,6 @@ function bindLayoutControls() {
   $$('[data-layout-choice]').forEach(b => b.onclick = () => setLayout(b.dataset.layoutChoice));
 }
 
-function initHomeGlow() {
-  $$('[data-glow-section]').forEach(sec => bindHomeGlow(sec));
-}
-function bindHomeGlow(sec) {
-  if (!sec || sec.dataset.glowBound) return;
-  sec.dataset.glowBound = '1';
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  let raf = null;
-  sec.addEventListener('pointermove', e => {
-    if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
-    const r = sec.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / Math.max(1, r.width)) * 100;
-    const y = ((e.clientY - r.top) / Math.max(1, r.height)) * 100;
-    if (raf) cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => {
-      sec.style.setProperty('--mx', x.toFixed(1) + '%');
-      sec.style.setProperty('--my', y.toFixed(1) + '%');
-    });
-  }, { passive: true });
-  sec.addEventListener('pointerleave', () => {
-    sec.style.setProperty('--mx', '18%');
-    sec.style.setProperty('--my', '8%');
-  });
-}
 
 // ===== العروض (index.html) =====
 function viewHome() {
@@ -1592,12 +1567,12 @@ function viewHome() {
     <div class="line"><b></b><i></i><b></b></div>
     <div class="pair"><span class="n">${caCount}</span><div><b>سيارة معروضة</b><small>جديدة ومستعملة</small></div></div>
   </div></div></section>
-  <section class="sec home-sec home-sec--realestate reveal" id="homeRealEstate" data-glow-section><div class="wrap"><div class="sh"><div><h2 data-home-title="real_estate">${S.homeMode.real_estate === 'rated' ? 'العقارات الأعلى تقييماً' : 'أحدث العقارات'}</h2></div><div class="sh-actions">
+  <section class="sec home-sec home-sec--realestate reveal" id="homeRealEstate"><div class="wrap"><div class="sh"><div><h2 data-home-title="real_estate">${S.homeMode.real_estate === 'rated' ? 'العقارات الأعلى تقييماً' : 'أحدث العقارات'}</h2></div><div class="sh-actions">
       ${homeModeControlHTML('real_estate')}
       ${layoutControlHTML()}
       <a class="btn btn-o" href="#/real-estate">كل العقارات</a></div></div>
     <div class="grid ${gridCls}" data-grid="real_estate" data-wheel="real_estate">${homeItems('real_estate').map(card).join('') || empty('لا توجد عقارات بعد', 'كن أول من يعرض عقاراً.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
-  <section class="sec alt home-sec home-sec--cars reveal" id="homeCars" data-glow-section><div class="wrap"><div class="sh"><div><h2 data-home-title="car">${S.homeMode.car === 'rated' ? 'السيارات الأعلى تقييماً' : 'أحدث السيارات'}</h2></div><div class="sh-actions">
+  <section class="sec alt home-sec home-sec--cars reveal" id="homeCars"><div class="wrap"><div class="sh"><div><h2 data-home-title="car">${S.homeMode.car === 'rated' ? 'السيارات الأعلى تقييماً' : 'أحدث السيارات'}</h2></div><div class="sh-actions">
       ${homeModeControlHTML('car')}
       ${layoutControlHTML()}
       <a class="btn btn-o" href="#/cars">كل السيارات</a></div></div>
@@ -1612,7 +1587,6 @@ function viewHome() {
   $('#heroForm').onsubmit = e => { e.preventDefault(); S.q = $('#hq').value.trim(); location.hash = '#/' + seg; };
   bindLayoutControls();
   bindHomeModeControls();
-  initHomeGlow();
   // ربط التمرير السلس بشريطي العقارات والسيارات (افتراضياً)
   $$('[data-wheel]').forEach(el => {
     if (S.layout === 'list') { el.classList.add('vscroll'); bindWheelScroll(el, { axis: 'y' }); }
@@ -2815,7 +2789,7 @@ function initGallery(imgs, title) {
   };
   let autoTimer = null;
   const playAuto = () => { clearInterval(autoTimer); if (imgs.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) autoTimer = setInterval(() => { if (!document.hidden && gm.isConnected) go(i + 1); }, 3500); };
-  $$('[data-i]').forEach(b => b.onclick = () => { go(+b.dataset.i); playAuto(); });
+  $$('[data-i]').forEach(b => b.onclick = e => { e.stopPropagation(); go(+b.dataset.i); playAuto(); });
   $$('[data-gnav]').forEach(b => b.onclick = e => { e.stopPropagation(); go(i + +b.dataset.gnav); playAuto(); });
   gm.addEventListener('pointerenter', () => clearInterval(autoTimer));
   gm.addEventListener('pointerleave', playAuto);
@@ -2836,7 +2810,7 @@ function openLightbox(imgs, start, onChange) {
   const el = document.createElement('div');
   el.className = 'lightbox'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'معرض الصور');
   el.innerHTML = `<button type="button" class="lightbox-x" data-lx aria-label="إغلاق">${ico('x')}</button>
-    ${multi ? `<button type="button" class="gnav next" data-ld="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-ld="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" data-lc></span>` : ''}
+    ${multi ? `<button type="button" class="gnav next" data-ld="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-ld="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" data-lc dir="ltr"></span>` : ''}
     <img class="lightbox-img" alt="" draggable="false">`;
   document.body.append(el); document.body.classList.add('noscroll');
   const img = $('.lightbox-img', el), cnt = $('[data-lc]', el);
@@ -2966,8 +2940,7 @@ async function viewDetail() {
   root.innerHTML = `<div class="page"><div class="wrap">
   <div class="crumb"><a href="index.html#/">الرئيسية</a>${ico('arrowL')}<a href="index.html#/${type === 'car' ? 'cars' : 'real-estate'}">${T.label}</a>${ico('arrowL')}<span>${esc(it.title)}</span></div>
   <div class="dg"><div>
-    <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">`  : placeholderHTML(type)}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount">1 / ${imgs.length}</span>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}${sealHTML(it)}${closedBadgeHTML(it)}</div>
-      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<button class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}</div>
+    <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">`  : placeholderHTML(type)}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount" dir="ltr">1 / ${imgs.length}</span><div class="gal-dots">${imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"></button>`).join('')}</div>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}${sealHTML(it)}${closedBadgeHTML(it)}</div></div>
     <div class="panel mobile-summary"><div class="big">${price(it)}</div><h1>${esc(it.title)}</h1><div class="loc">${ico('pin')}${esc(it.location)}</div>${sealBox}</div>
     <div class="panel" style="margin-top:16px"><h2>التفاصيل</h2><div class="sg">${rows.filter(r => r[2] != null && r[2] !== '').map(([i, l, v]) => `<div>${ico(i)}<span><small>${l}</small><b>${esc(v)}</b></span></div>`).join('')}</div></div>
     ${it.description ? `<div class="panel"><h2>الوصف</h2><p>${esc(it.description).replace(/\n/g, '<br>')}</p></div>` : ''}
@@ -3062,16 +3035,4 @@ setTimeout(hideLoader, 2800);
 
   initUI(); reveal();
 
-  let glowRaf = null, glowEvent = null;
-  document.addEventListener('pointermove', e => {
-    glowEvent = e;
-    if (glowRaf) return;
-    glowRaf = requestAnimationFrame(() => {
-      glowRaf = null; const ev = glowEvent; if (!ev) return;
-      const b = ev.target.closest && ev.target.closest('.btn'); if (!b) return;
-      const r = b.getBoundingClientRect();
-      b.style.setProperty('--mx', ((ev.clientX - r.left) / r.width * 100) + '%');
-      b.style.setProperty('--my', ((ev.clientY - r.top) / r.height * 100) + '%');
-    });
-  }, { passive: true });
 })();
