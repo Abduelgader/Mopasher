@@ -1,7 +1,7 @@
 /* مباشر — script.js (مشترك بين index.html و detail.html) */
 
 // ===== الإعدادات =====
-const TURNSTILE_SITE_KEY = ''; // ضع هنا Site Key العام من Cloudflare Turnstile بعد إنشائه
+const TURNSTILE_SITE_KEY = '0x4AAAAAAG5SNN6olqGhkaJ_'; // ضع هنا Site Key العام من Cloudflare Turnstile بعد إنشائه
 const CFG = { url: 'https://avguvxgqinlpedgrqdlo.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF2Z3V2eGdxaW5scGVkZ3JxZGxvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MzEwNjQsImV4cCI6MjExMzEwNzA2NH0.zixMBWC71Q-E6exkSwIn3dl_UPUCh81JkNb8zsGd8xQ' };
 const sb = (window.supabase && !CFG.key.startsWith('PASTE')) ? window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, lock: (name, timeout, fn) => fn() } }) : null;
 const DEMO = !sb;
