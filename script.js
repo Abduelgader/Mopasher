@@ -970,7 +970,6 @@ function expandHTML(it) {
   const imgs = it.images || [], k = it.type + ':' + it.id;
   return `<div class="expand-sheet" role="dialog" aria-modal="true" aria-label="تفاصيل ${esc(it.title)}">
     <div class="expand-gal" data-gal>
-      <button type="button" class="expand-close" data-close aria-label="إغلاق">${ico('x')}</button>
       ${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}">` : ico(TYPES[it.type].icon)}
       ${sealHTML(it)}
     </div>
@@ -1001,12 +1000,12 @@ function openExpand(anchor, type, id) {
   const thumbs = $('[data-thumbs]', panel), gal = $('[data-gal]', panel);
   if (thumbs) $$('button', thumbs).forEach(b => b.onclick = () => {
     const imgs = it.images || [];
-    gal.innerHTML = `<button type="button" class="expand-close" data-close aria-label="إغلاق">${ico('x')}</button><img src="${esc(imgs[b.dataset.i])}" alt="${esc(it.title)}">${sealHTML(it)}`;
+    gal.innerHTML = `<img src="${esc(imgs[b.dataset.i])}" alt="${esc(it.title)}">${sealHTML(it)}`;
     bindClose(panel);
     $$('button', thumbs).forEach(x => x.classList.toggle('on', x === b));
   });
   bindClose(panel);
-  const closeBtn = $('.expand-close', panel);
+  const closeBtn = $('.expand-info [data-close]', panel);
   if (closeBtn) closeBtn.focus({ preventScroll: true });
 }
 function bindClose(panel) {
@@ -2310,6 +2309,19 @@ async function viewDetail() {
   });
 }
 
+
+const __loaderStarted = performance.now();
+function hideLoader() {
+  const loader = document.getElementById('appLoader');
+  if (!loader || loader.classList.contains('done')) return;
+  const wait = Math.max(0, 650 - (performance.now() - __loaderStarted));
+  setTimeout(() => {
+    loader.classList.add('done');
+    document.body.classList.add('app-ready');
+    setTimeout(() => loader.remove(), 520);
+  }, wait);
+}
+
 // ===== التشغيل =====
 (async function init() {
   chrome();
@@ -2334,9 +2346,9 @@ async function viewDetail() {
   }
   if (IS_HOME) {
     $('#view').innerHTML = `<div class="page"><div class="wrap"><div class="grid">${skeleton(4)}</div></div></div>`;
-    try { await loadAll(); } catch (x) { $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('تعذّر تحميل الإعلانات', errMsg(x), `<button class="btn btn-p" onclick="location.reload()">إعادة المحاولة</button>`)}</div></div>`; return; }
-    addEventListener('hashchange', route); route();
-  } else { viewDetail(); }
+    try { await loadAll(); } catch (x) { $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('تعذّر تحميل الإعلانات', errMsg(x), `<button class="btn btn-p" onclick="location.reload()">إعادة المحاولة</button>`)}</div></div>`; hideLoader(); return; }
+    addEventListener('hashchange', route); route(); hideLoader();
+  } else { await viewDetail(); hideLoader(); }
 
   try {
     const id = sessionStorage.getItem('mubashir:justPublished');
