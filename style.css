@@ -1978,3 +1978,148 @@ h1,h2,h3,.logo,.price,.big,.pair .n{letter-spacing:0!important}
   .list-middle .specs span:nth-child(n+2){display:none}
   .card--list .no-rate{display:none}
 }
+
+/* ============================================================
+   مقياس تطبيق الهاتف: عناصر أصغر وكل الأزرار داخل إطار المنتج
+   ============================================================ */
+.card{overflow:hidden!important}
+.card .thumb{overflow:hidden}
+.card .tag,.card .seal{max-width:calc(100% - 16px)}
+.card .hover-cta{
+  inset-inline-end:7px;bottom:7px;max-width:calc(100% - 14px);
+  font-size:.62rem;line-height:1.3;padding:2px 7px;gap:3px
+}
+.card .hover-cta .ic{width:10px;height:10px}
+.title-row,.list-top{min-width:0}
+.title-row h3,.list-title{min-width:0}
+.card-actions{flex:none;max-width:100%}
+.card-actions button{flex:none}
+
+/* شرائط أصغر من النسخة السابقة */
+.grid.list{gap:8px}
+.grid.list .card{min-height:104px;border-radius:15px}
+.grid.list .thumb{flex-basis:150px;width:150px;min-height:104px}
+.grid.list .cb--list{padding:10px 13px;gap:5px;min-height:104px}
+.list-title{font-size:.94rem}
+.list-actions .fav,.list-actions .cmpb,.list-actions .hover-cta{width:32px;height:32px}
+.list-actions .fav .ic,.list-actions .cmpb .ic,.list-actions .hover-cta .ic{width:15px;height:15px}
+.list-middle .loc{font-size:.78rem}
+.list-middle .specs{font-size:.73rem}
+.list-bottom{padding-top:6px}
+.list-bottom .price{font-size:1.02rem}
+.list-meta{min-height:28px}
+.card--list .rate-btn{min-height:28px;padding:4px 9px;font-size:.72rem}
+.card--list .rate-avg{font-size:.74rem}
+
+@media (max-width:820px){
+  body{font-size:15px;line-height:1.55}
+  .wrap{padding-inline:10px}
+  .top{inset-inline:6px!important;top:6px!important}
+  .top .wrap{height:52px;padding-inline:10px;gap:6px}
+  .logo{font-size:1.14rem;gap:6px}
+  .logo svg{width:27px;height:27px}
+  .acts{gap:5px}
+  .acts .btn,.add-btn{min-height:38px;height:38px;padding:7px 11px;font-size:.86rem}
+  .add-btn{width:38px;min-width:38px}
+  .burger{width:38px;height:38px}
+  .hero .wrap{padding-top:82px;padding-bottom:30px;gap:18px}
+  .hero h1{font-size:clamp(1.85rem,9vw,2.45rem);line-height:1.25}
+  .hero p.lead{font-size:.93rem;line-height:1.65;margin-bottom:16px}
+  .seg{padding:4px}
+  .seg button{min-height:38px;padding:7px 12px;font-size:.9rem}
+  .sbox{padding:4px;border-radius:18px}
+  .sbox input{font-size:15px;padding-inline:10px}
+  .sbox .btn{min-height:42px;padding:8px 15px}
+  .pair{padding:11px;border-radius:16px}
+  .pair .n{font-size:1.55rem}
+  .pair b{font-size:.9rem}.pair small{font-size:.76rem}
+  .sec{padding:28px 0}
+  .sh{margin-bottom:12px}
+  .sh h2{font-size:1.28rem}
+  .btn{min-height:42px;padding:9px 15px;font-size:.9rem}
+  .btn-s{min-height:36px;padding:6px 12px;font-size:.82rem}
+  .home-mode-seg,.layout-seg{padding:3px;gap:3px}
+  .home-mode-seg button,.layout-seg button,.home-sec .layout-seg button{min-height:38px;padding:6px 8px;font-size:.82rem}
+  .chip{min-height:36px;padding:6px 12px;font-size:.82rem}
+  .in{min-height:44px;padding:9px 12px;font-size:15px}
+  .page{padding-top:78px}
+  .page>.wrap>h1{font-size:1.45rem}
+  .box,.panel,.filters{padding:13px;border-radius:17px}
+  /* بطاقات الهاتف بمقياس تطبيق */
+  .home-sec .grid:not(.medium):not(.list).hscroll>*{flex-basis:min(76vw,292px)}
+  .home-sec .grid.medium.hscroll>*{flex-basis:clamp(146px,44%,176px);max-width:176px}
+  .card{border-radius:16px}
+  .cb,.grid.medium .card .cb{padding:9px;gap:4px}
+  .cb h3,.grid.medium .card h3{font-size:.86rem;line-height:1.4}
+  .price,.grid.medium .card .price{font-size:.96rem}
+  .loc,.grid.medium .card .loc{font-size:.74rem}
+  .specs,.grid.medium .card .specs{font-size:.7rem;gap:4px;padding-top:7px}
+  .specs span{padding:2px 6px}
+  .tag,.grid.medium .card .tag{top:6px;inset-inline-start:6px;font-size:.62rem;padding:2px 7px}
+  .seal,.grid.medium .card .seal{bottom:6px;inset-inline-start:6px;font-size:.6rem;padding:2px 7px}
+  .card .card-actions{gap:4px}
+  .card .card-actions .fav,.card .card-actions .cmpb,
+  .grid.medium .card .fav,.grid.medium .card .cmpb{width:30px;height:30px}
+  .card .card-actions .fav .ic,.card .card-actions .cmpb .ic{width:15px;height:15px}
+  .card .hover-cta{display:none}
+  .card .rate-line{margin-top:6px;padding-top:7px;gap:5px}
+  .card .rate-btn{min-height:28px;padding:4px 8px;font-size:.7rem}
+  .card .rate-avg{font-size:.72rem}
+  /* شرائط هاتف مدمجة */
+  .home-sec .grid.list.vscroll{max-height:470px}
+  .grid.list .card{min-height:92px;border-radius:14px}
+  .grid.list .thumb{flex-basis:76px;width:76px;min-height:92px}
+  .grid.list .tag{top:5px;inset-inline-start:5px;font-size:.56rem;padding:1px 5px;max-width:calc(100% - 10px)}
+  .grid.list .cb--list{padding:8px 9px;gap:3px;min-height:92px}
+  .list-title{font-size:.86rem;line-height:1.35}
+  .list-actions{gap:4px}
+  .list-actions .fav,.list-actions .cmpb{width:28px;height:28px}
+  .list-actions .fav .ic,.list-actions .cmpb .ic{width:14px;height:14px}
+  .list-middle{gap:6px}
+  .list-middle .loc{font-size:.72rem}
+  .list-middle .specs{font-size:.68rem;gap:3px}
+  .list-middle .specs span{padding:1px 5px}
+  .list-bottom{padding-top:5px;gap:6px}
+  .list-bottom .price{font-size:.94rem}
+  .list-meta{gap:5px;min-height:26px}
+  .list-meta .seal{font-size:.58rem;padding:1px 6px}
+  .card--list .rate-btn{min-height:26px;padding:3px 7px;font-size:.68rem}
+  .card--list .rate-avg{font-size:.7rem}
+  .mobile-contact{padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:9px}
+  .mobile-contact .btn{min-height:44px}
+  .mobile-contact .mc-price{font-size:.94rem}
+}
+@media (max-width:390px){
+  .wrap{padding-inline:9px}
+  .grid.list .thumb{flex-basis:70px;width:70px}
+  .list-title{font-size:.82rem}
+  .list-middle .loc{max-width:40%}
+  .home-sec .grid.medium.hscroll>*{flex-basis:43%}
+}
+
+/* إصلاح سبب فراغ الشرائط وطول المتوسط بعد مقارنة الموقع الحي */
+.sh h2{line-height:1.4;padding-top:2px}
+.grid.list .card{align-items:stretch!important}
+.grid.list .cb--list{
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-areas:none!important;
+  align-self:stretch;align-content:space-between;
+  height:auto;min-height:104px
+}
+.list-top,.list-middle,.list-bottom{width:100%}
+.home-sec .grid.hscroll{align-items:flex-start}
+.home-sec .grid.hscroll>.card{height:auto;align-self:flex-start}
+.grid.medium .card .cb{display:flex;flex-direction:column}
+.grid.medium .card .rate-line{margin-top:6px}
+.grid.medium .card .specs{margin-top:2px}
+.grid.medium .card .title-row{align-items:flex-start}
+.grid.medium .card .title-row h3{flex:1;min-width:0}
+@media (hover:none){
+  .card .hover-cta{display:inline-flex;opacity:1;transform:none}
+  .list-actions .hover-cta{display:grid}
+}
+@media (max-width:820px){
+  .grid.list .cb--list{min-height:92px}
+  .list-actions .hover-cta{display:grid;width:28px;height:28px}
+  .card .hover-cta{font-size:.58rem;padding:2px 6px}
+}
