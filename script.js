@@ -920,23 +920,29 @@ function placeholderHTML(type, compact = false) {
   const uidPh = ++placeholderSeq;
   const scene = car
     ? `<defs>
-        <linearGradient id="phCarBody-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFEFA"/><stop offset=".48" stop-color="#E7F0EA"/><stop offset="1" stop-color="#9FC6B8"/></linearGradient>
-        <linearGradient id="phCarGlass-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#176B60"/><stop offset=".55" stop-color="#073F39"/><stop offset="1" stop-color="#032F2B"/></linearGradient>
-        <linearGradient id="phCarAccent-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#E88355"/><stop offset="1" stop-color="#C94F18"/></linearGradient>
+        <linearGradient id="phCarBody-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFEFA"/><stop offset=".55" stop-color="#F3EFE3"/><stop offset="1" stop-color="#C9DDD2"/></linearGradient>
+        <linearGradient id="phCarGlass-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1B7A6C"/><stop offset=".55" stop-color="#073F39"/><stop offset="1" stop-color="#032F2B"/></linearGradient>
+        <linearGradient id="phCarAccent-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#F0A06E"/><stop offset="1" stop-color="#D96B3B"/></linearGradient>
       </defs>
-      <ellipse cx="160" cy="151" rx="132" ry="10" fill="#032F2B" opacity=".28"/>
-      <path d="M18 139c62-46 150-76 270-82-42 18-78 42-108 72-52 8-106 11-162 10Z" fill="url(#phCarAccent-${uidPh})" opacity=".28"/>
-      <path d="M25 130c4-15 20-24 47-29l39-27c15-11 34-16 57-16h25c25 0 46 9 62 27l17 18c23 4 36 13 39 27 1 9-6 14-19 14H45c-14 0-23-5-20-14Z" fill="url(#phCarBody-${uidPh})"/>
-      <path d="M25 130c4-15 20-24 47-29l39-27c15-11 34-16 57-16h25c25 0 46 9 62 27l17 18c23 4 36 13 39 27 1 9-6 14-19 14H45c-14 0-23-5-20-14Z" fill="none" stroke="#075E54" stroke-width="2" opacity=".35"/>
-      <path d="M99 99l34-24c11-8 25-12 42-12h4v36H99Zm94-36h13c19 0 35 7 48 21l13 15h-74V63Z" fill="url(#phCarGlass-${uidPh})"/>
-      <path d="M112 94l27-20c8-6 18-9 30-10l-18 30h-39Zm96-27c15 2 28 9 40 21l6 6h-46V67Z" fill="#FFF8EC" opacity=".16"/>
-      <path d="M48 116c62-13 136-15 222-6l-10 10c-70-7-139-5-202 5Z" fill="url(#phCarAccent-${uidPh})" opacity=".82"/>
-      <path d="M42 132c44-6 92-8 144-6" fill="none" stroke="#075E54" stroke-width="4" stroke-linecap="round" opacity=".55"/>
-      <path d="M282 107l25 5-6 10h-24Z" fill="#F3C98B"/>
-      <path d="M35 112l24-5-4 11H38Z" fill="#DCEFE8"/>
-      <g><circle cx="91" cy="140" r="21" fill="#12312E"/><circle cx="91" cy="140" r="12" fill="#E7F0EA"/><path d="M91 130v20M81 140h20M84 133l14 14M98 133l-14 14" stroke="#075E54" stroke-width="3" stroke-linecap="round"/><circle cx="91" cy="140" r="3.5" fill="#C94F18"/></g>
-      <g><circle cx="250" cy="140" r="21" fill="#12312E"/><circle cx="250" cy="140" r="12" fill="#E7F0EA"/><path d="M250 130v20M240 140h20M243 133l14 14M257 133l-14 14" stroke="#075E54" stroke-width="3" stroke-linecap="round"/><circle cx="250" cy="140" r="3.5" fill="#C94F18"/></g>
-      <path d="M28 158h264" stroke="#FFF8EC" stroke-width="4" stroke-linecap="round" opacity=".42"/>`
+      <path d="M54 40C142 10 254 34 308 116 242 64 148 38 54 40Z" fill="url(#phCarAccent-${uidPh})" opacity=".92"/>
+      <path d="M86 52C154 30 232 48 282 102 224 62 154 46 86 52Z" fill="#E88355" opacity=".55"/>
+      <path d="M112 61c44-12 92-8 136 12-44-12-90-16-136-12Z" fill="#FFF8EC" opacity=".5"/>
+      <ellipse cx="162" cy="153" rx="138" ry="9" fill="#032F2B" opacity=".32"/>
+      <path d="M22 151h282" stroke="#032F2B" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+      <path d="M24 124c3-13 22-22 56-27l38-27c15-11 35-16 60-15 29 1 52 12 70 31l28 10c17 6 25 15 24 27 0 8-7 12-19 12h-13a26 26 0 0 0-52 0H118a26 26 0 0 0-52 0H36c-9 0-14-4-12-11Z" fill="url(#phCarBody-${uidPh})"/>
+      <path d="M24 124c3-13 22-22 56-27l38-27c15-11 35-16 60-15 29 1 52 12 70 31l28 10c17 6 25 15 24 27 0 8-7 12-19 12h-13a26 26 0 0 0-52 0H118a26 26 0 0 0-52 0H36c-9 0-14-4-12-11Z" fill="none" stroke="#075E54" stroke-width="2" opacity=".32"/>
+      <path d="M98 95l31-22c12-8 27-12 45-12l8 34H98Zm96-34c20 2 37 12 50 28l4 6h-54V61Z" fill="url(#phCarGlass-${uidPh})"/>
+      <path d="M112 90l25-17c8-5 18-8 29-9l-14 26h-40Zm96-22c14 3 26 10 36 22h-36V68Z" fill="#FFF8EC" opacity=".17"/>
+      <path d="M54 101c28-8 58-12 90-12-28 7-54 16-78 27 14-12 30-21 48-27-20 1-40 5-60 12Z" fill="url(#phCarAccent-${uidPh})" opacity=".9"/>
+      <path d="M150 116c34-6 68-8 102-5l-7 7c-31-2-62 0-93 6Z" fill="url(#phCarAccent-${uidPh})" opacity=".85"/>
+      <path d="M196 94c8 14 8 27-1 40" fill="none" stroke="#075E54" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+      <path d="M42 119c16-3 34-2 50 2-8 8-24 11-42 8-8-2-11-6-8-10Z" fill="#073F39"/>
+      <path d="M34 106l25-6-7 11-20 2Z" fill="#073F39"/>
+      <path d="M282 104l17 6-4 8h-17Z" fill="#D96B3B"/>
+      <path d="M214 108h14" stroke="#073F39" stroke-width="4" stroke-linecap="round"/>
+      <g><circle cx="92" cy="135" r="22" fill="#12312E"/><circle cx="92" cy="135" r="14" fill="none" stroke="#E88355" stroke-width="5"/><path d="M92 123v24M80 135h24M84 127l16 16M100 127l-16 16" stroke="#E7F0EA" stroke-width="3" stroke-linecap="round"/><circle cx="92" cy="135" r="3.5" fill="#FFF8EC"/></g>
+      <g><circle cx="242" cy="135" r="22" fill="#12312E"/><circle cx="242" cy="135" r="14" fill="none" stroke="#E88355" stroke-width="5"/><path d="M242 123v24M230 135h24M234 127l16 16M250 127l-16 16" stroke="#E7F0EA" stroke-width="3" stroke-linecap="round"/><circle cx="242" cy="135" r="3.5" fill="#FFF8EC"/></g>
+      <path d="M14 96h34M8 108h28" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round" opacity=".45"/>`
     : `<defs><linearGradient id="phHomeA-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFF8EC"/><stop offset="1" stop-color="#DCEFE8"/></linearGradient><linearGradient id="phHomeB-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#BFE3D8"/><stop offset="1" stop-color="#7FB8AD"/></linearGradient></defs>
        <circle cx="270" cy="34" r="15" fill="#E88355" opacity=".9"/><circle cx="270" cy="34" r="25" fill="#E88355" opacity=".14"/>
        <path d="M28 154h264" stroke="#C94F18" stroke-width="6" stroke-linecap="round" opacity=".85"/>
@@ -953,7 +959,7 @@ function placeholderHTML(type, compact = false) {
 function mediaHTML(it) {
   const imgs = it.images || [];
   if (!imgs.length) return placeholderHTML(it.type);
-  return `<span class="slide-stack" data-slide-stack>${imgs.map((u, i) => `<img class="card-slide ${i ? '' : 'on'}" ${i ? `data-src="${esc(u)}"` : `src="${esc(u)}"`} alt="${esc(it.title)}" loading="lazy" decoding="async">`).join('')}</span>${imgs.length > 1 ? `<span class="photo-count">${ico('image')}${imgs.length}</span>` : ''}`;
+  return `<span class="slide-stack" data-slide-stack>${imgs.map((u, i) => `<img class="card-slide ${i ? '' : 'on'}" ${i ? `data-src="${esc(u)}"` : `src="${esc(u)}"`} alt="${esc(it.title)}" loading="lazy" decoding="async">`).join('')}</span>`;
 }
 function advanceCard(card) {
   const slides = $$('.card-slide', card);
