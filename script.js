@@ -65,7 +65,7 @@ const L = {
   fuel: { gasoline: 'بنزين', diesel: 'ديزل', electric: 'كهرباء', hybrid: 'هجين' }, trans: { automatic: 'أوتوماتيك', manual: 'يدوي' }, cond: { new: 'جديدة', used: 'مستعملة' }
 };
 const fmt = n => Number(n).toLocaleString('en-US');
-const price = it => `${fmt(it.price)} ${esc(CUR[it.currency] || '')}`;
+const price = it => `<bdi class="price-value" dir="ltr">${fmt(it.price)} ${esc(CUR[it.currency] || '')}</bdi>`;
 const when = d => new Date(d).toLocaleDateString('ar', { day: 'numeric', month: 'long', year: 'numeric' });
 const opts = (o, sel = '') => Object.entries(o).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
 
@@ -639,8 +639,8 @@ function loadCmp() {
 const saveCmp = () => { try { localStorage.setItem('mubashir:cmp', JSON.stringify(S.cmp)); } catch { } };
 
 const PUBLIC_COLS = {
-  real_estate: 'id,seller_id,title,description,price,currency,location,images,status,is_hidden,verified,views,rating_avg,rating_count,created_at,deal_type,property_type,area_sqm,bedrooms,bathrooms,floor_number',
-  car: 'id,seller_id,title,description,price,currency,location,images,status,is_hidden,verified,views,rating_avg,rating_count,created_at,brand,model,year,condition,fuel_type,transmission,mileage,color'
+  real_estate: 'id,seller_id,title,description,price,currency,location,images,status,closed_at,is_hidden,verified,views,rating_avg,rating_count,created_at,deal_type,property_type,area_sqm,bedrooms,bathrooms,floor_number',
+  car: 'id,seller_id,title,description,price,currency,location,images,status,closed_at,is_hidden,verified,views,rating_avg,rating_count,created_at,brand,model,year,condition,fuel_type,transmission,mileage,color'
 };
 S.counts = S.counts || { real_estate: null, car: null };
 S.catalogLoaded = S.catalogLoaded || { real_estate: false, car: false };
@@ -653,7 +653,7 @@ function mergeItems(type, rows) {
 }
 async function fetchType(type, { limit = 300, rated = false } = {}) {
   if (DEMO) return DEMO_ITEMS.filter(i => i.type === type).slice(0, limit);
-  let q = sb.from(TYPES[type].publicTable).select(PUBLIC_COLS[type]).eq('status', 'available').eq('is_hidden', false);
+  let q = sb.from(TYPES[type].publicTable).select(PUBLIC_COLS[type]).eq('is_hidden', false);
   q = rated
     ? q.order('rating_avg', { ascending: false, nullsFirst: false }).order('rating_count', { ascending: false }).order('created_at', { ascending: false })
     : q.order('created_at', { ascending: false });
@@ -671,7 +671,7 @@ async function loadHomeType(type) {
   const [latest, rated, counted] = await Promise.all([
     fetchType(type, { limit: 20 }),
     fetchType(type, { limit: 20, rated: true }),
-    sb.from(TYPES[type].publicTable).select('id', { count: 'exact', head: true }).eq('status', 'available').eq('is_hidden', false)
+    sb.from(TYPES[type].publicTable).select('id', { count: 'exact', head: true }).eq('is_hidden', false)
   ]);
   if (counted.error) throw counted.error;
   S.counts[type] = counted.count || 0;
@@ -877,13 +877,16 @@ const fmtCompact = n => {
   if (n < 1000000) return (Math.round(n / 100) / 10).toString().replace(/\.0$/, '') + 'K';
   return (Math.round(n / 100000) / 10).toString().replace(/\.0$/, '') + 'M';
 };
+const isClosedListing = it => it && it.status && it.status !== 'available';
+const closedLabel = it => it && it.status === 'rented' ? 'تم الإيجار' : 'تم البيع';
+const closedBadgeHTML = it => isClosedListing(it) ? `<span class="closed-badge">${ico('check')}${closedLabel(it)}</span>` : '';
 const viewsHTML = it => `<span class="views-badge" title="${fmt(it.views || 0)} مشاهدة" aria-label="${fmt(it.views || 0)} مشاهدة">${ico('eye')}<b>${fmtCompact(it.views)}</b></span>`;
 const verBadge = it => it.verified ? `<span class="vchip ok">${ico('shield')}موثّق</span>` : it.ownership_doc ? `<span class="vchip wait">مستند قيد المراجعة</span>` : `<a class="vchip no" href="#/edit/${it.type}/${it.id}">ارفع مستند الملكية</a>`;
 const specHTML = it => specs(it).filter(Boolean).map(([i, t]) => `<span>${ico(i)}${esc(t)}</span>`).join('');
 function stripSpecsHTML(it) {
   const more = it.type === 'car'
-    ? [it.fuel_type && ['fuel', L.fuel[it.fuel_type]], it.condition && ['shield', L.cond[it.condition]], it.color && ['image', it.color]]
-    : [it.property_type && ['building', L.prop[it.property_type]], it.floor_number != null && ['building', 'طابق ' + it.floor_number], it.deal_type && ['shield', L.deal[it.deal_type]]];
+    ? [it.fuel_type && ['fuel', L.fuel[it.fuel_type]], it.color && ['image', it.color]]
+    : [it.floor_number != null && ['building', 'طابق ' + it.floor_number]];
   const seen = new Set();
   return [...specs(it), ...more].filter(Boolean).filter(([, t]) => {
     const key = String(t); if (seen.has(key)) return false; seen.add(key); return true;
@@ -917,72 +920,34 @@ function placeholderHTML(type, compact = false) {
   const uidPh = ++placeholderSeq;
   const scene = car
     ? `<defs>
-        <linearGradient id="phCarBody-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFEFA"/><stop offset=".42" stop-color="#F3E9D8"/><stop offset=".72" stop-color="#FF9A5C"/><stop offset="1" stop-color="#D94F16"/></linearGradient>
-        <linearGradient id="phCarSide-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#F06423"/><stop offset=".55" stop-color="#B83A12"/><stop offset="1" stop-color="#075E54"/></linearGradient>
-        <linearGradient id="phCarGlass-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A7A6B"/><stop offset=".45" stop-color="#032F2B"/><stop offset="1" stop-color="#010F0E"/></linearGradient>
-        <linearGradient id="phCarBlade-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFD9A8"/><stop offset=".55" stop-color="#F06423"/><stop offset="1" stop-color="#8F2D0E"/></linearGradient>
+        <linearGradient id="phCarBody-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFEFA"/><stop offset=".48" stop-color="#E7F0EA"/><stop offset="1" stop-color="#9FC6B8"/></linearGradient>
+        <linearGradient id="phCarGlass-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#176B60"/><stop offset=".55" stop-color="#073F39"/><stop offset="1" stop-color="#032F2B"/></linearGradient>
+        <linearGradient id="phCarAccent-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#E88355"/><stop offset="1" stop-color="#C94F18"/></linearGradient>
       </defs>
-      <!-- خلفية سرعة حادة -->
-      <path d="M-10 146 L132 18 L196 18 L62 146 Z" fill="#FFF8EC" opacity=".07"/>
-      <path d="M196 164 L330 38 L330 82 L244 164 Z" fill="#F06423" opacity=".18"/>
-      <path d="M4 52h74M0 68h92M14 84h58M238 34h76M252 48h58" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round" opacity=".34"/>
-      <path d="M18 158 L302 158 L278 168 L42 168 Z" fill="#010F0E" opacity=".42"/>
-      <!-- جناح خلفي -->
-      <path d="M238 58 L306 42 L314 52 L252 70 Z" fill="#032F2B"/>
-      <path d="M258 66 L270 88 L258 90 L248 70 Z" fill="#032F2B"/>
-      <!-- جسم رياضي أمامي ثلاثي منخفض وحاد -->
-      <path d="M28 126 L38 96 L72 78 L118 48 Q138 35 168 36 L214 42 L252 68 L292 82 L306 104 L298 132 L268 140 L246 140 A30 30 0 0 0 188 140 L112 140 A34 34 0 0 0 44 140 L30 136 Z" fill="url(#phCarBody-${uidPh})"/>
-      <path d="M154 78 L214 58 L252 68 L292 82 L306 104 L298 132 L268 140 L246 140 A30 30 0 0 0 188 140 L150 140 Z" fill="url(#phCarSide-${uidPh})" opacity=".92"/>
-      <!-- زجاج وقمرة -->
-      <path d="M92 76 L128 50 Q142 42 164 42 L202 46 L226 62 L188 76 Z" fill="url(#phCarGlass-${uidPh})"/>
-      <path d="M132 52 L112 74 L146 74 L166 46 Z" fill="#FFF8EC" opacity=".20"/>
-      <path d="M188 76 L226 62 L246 76 L214 84 Z" fill="#032F2B"/>
-      <!-- غطاء محرك وخطوط حادة -->
-      <path d="M52 92 L118 76 L150 82 L84 104 Z" fill="#FFFEFA" opacity=".72"/>
-      <path d="M78 88 L150 78 L132 94 L66 104 Z" fill="url(#phCarBlade-${uidPh})"/>
-      <path d="M112 82 L166 76 L142 92 L98 98 Z" fill="#032F2B" opacity=".82"/>
-      <path d="M150 84 L226 70 L252 82 L176 98 Z" fill="#FFF8EC" opacity=".28"/>
-      <!-- مصابيح عدوانية -->
-      <path d="M38 98 L72 88 L82 98 L58 112 L40 110 Z" fill="#032F2B"/>
-      <path d="M46 100 L68 94 L72 99 L54 107 Z" fill="#FFD9A8"/>
-      <path d="M116 94 L154 88 L146 104 L112 106 Z" fill="#032F2B"/>
-      <path d="M122 96 L146 92 L141 100 L120 101 Z" fill="#FFD9A8"/>
-      <!-- شبك وفتحات هواء -->
-      <path d="M42 118 L126 110 L140 126 L58 136 L38 130 Z" fill="#010F0E"/>
-      <path d="M52 121 L118 115 L126 124 L62 130 Z" fill="none" stroke="#F06423" stroke-width="3"/>
-      <path d="M58 126h58M66 120l8 9M88 118l8 10M110 116l7 9" stroke="#FFF8EC" stroke-width="2" opacity=".55"/>
-      <path d="M196 104 L252 92 L274 108 L238 126 L204 124 Z" fill="#010F0E" opacity=".88"/>
-      <path d="M206 108 L246 99 L260 108 L236 119 L210 118 Z" fill="#075E54"/>
-      <path d="M160 108 L196 102 L188 132 L158 136 Z" fill="#032F2B" opacity=".78"/>
-      <!-- مرايا وحواف -->
-      <path d="M88 68 L70 60 L64 70 L82 78 Z" fill="#032F2B"/>
-      <path d="M224 58 L246 50 L250 60 L230 68 Z" fill="#032F2B"/>
-      <path d="M30 134 L104 140 M196 140 L298 132" stroke="#FFF8EC" stroke-width="4" stroke-linecap="round" opacity=".75"/>
-      <path d="M146 136 L188 132 L196 140 L150 142 Z" fill="#010F0E"/>
-      <!-- عجلات مفصلة -->
-      <g>
-        <circle cx="78" cy="140" r="31" fill="#010F0E"/><circle cx="78" cy="140" r="22" fill="none" stroke="#F06423" stroke-width="4"/>
-        <path d="M78 120v40M58 140h40M64 126l28 28M92 126l-28 28" stroke="#FFF8EC" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="78" cy="140" r="7" fill="#FFD9A8"/>
-      </g>
-      <g>
-        <circle cx="246" cy="140" r="27" fill="#010F0E"/><circle cx="246" cy="140" r="19" fill="none" stroke="#FF9A5C" stroke-width="4"/>
-        <path d="M246 123v34M229 140h34M234 128l24 24M258 128l-24 24" stroke="#FFF8EC" stroke-width="3.5" stroke-linecap="round"/>
-        <circle cx="246" cy="140" r="6" fill="#FFD9A8"/>
-      </g>
-      <path d="M18 162h284" stroke="#F06423" stroke-width="4" stroke-linecap="round" opacity=".9"/>`
+      <ellipse cx="160" cy="151" rx="132" ry="10" fill="#032F2B" opacity=".28"/>
+      <path d="M18 139c62-46 150-76 270-82-42 18-78 42-108 72-52 8-106 11-162 10Z" fill="url(#phCarAccent-${uidPh})" opacity=".28"/>
+      <path d="M25 130c4-15 20-24 47-29l39-27c15-11 34-16 57-16h25c25 0 46 9 62 27l17 18c23 4 36 13 39 27 1 9-6 14-19 14H45c-14 0-23-5-20-14Z" fill="url(#phCarBody-${uidPh})"/>
+      <path d="M25 130c4-15 20-24 47-29l39-27c15-11 34-16 57-16h25c25 0 46 9 62 27l17 18c23 4 36 13 39 27 1 9-6 14-19 14H45c-14 0-23-5-20-14Z" fill="none" stroke="#075E54" stroke-width="2" opacity=".35"/>
+      <path d="M99 99l34-24c11-8 25-12 42-12h4v36H99Zm94-36h13c19 0 35 7 48 21l13 15h-74V63Z" fill="url(#phCarGlass-${uidPh})"/>
+      <path d="M112 94l27-20c8-6 18-9 30-10l-18 30h-39Zm96-27c15 2 28 9 40 21l6 6h-46V67Z" fill="#FFF8EC" opacity=".16"/>
+      <path d="M48 116c62-13 136-15 222-6l-10 10c-70-7-139-5-202 5Z" fill="url(#phCarAccent-${uidPh})" opacity=".82"/>
+      <path d="M42 132c44-6 92-8 144-6" fill="none" stroke="#075E54" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+      <path d="M282 107l25 5-6 10h-24Z" fill="#F3C98B"/>
+      <path d="M35 112l24-5-4 11H38Z" fill="#DCEFE8"/>
+      <g><circle cx="91" cy="140" r="21" fill="#12312E"/><circle cx="91" cy="140" r="12" fill="#E7F0EA"/><path d="M91 130v20M81 140h20M84 133l14 14M98 133l-14 14" stroke="#075E54" stroke-width="3" stroke-linecap="round"/><circle cx="91" cy="140" r="3.5" fill="#C94F18"/></g>
+      <g><circle cx="250" cy="140" r="21" fill="#12312E"/><circle cx="250" cy="140" r="12" fill="#E7F0EA"/><path d="M250 130v20M240 140h20M243 133l14 14M257 133l-14 14" stroke="#075E54" stroke-width="3" stroke-linecap="round"/><circle cx="250" cy="140" r="3.5" fill="#C94F18"/></g>
+      <path d="M28 158h264" stroke="#FFF8EC" stroke-width="4" stroke-linecap="round" opacity=".42"/>`
     : `<defs><linearGradient id="phHomeA-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFF8EC"/><stop offset="1" stop-color="#DCEFE8"/></linearGradient><linearGradient id="phHomeB-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#BFE3D8"/><stop offset="1" stop-color="#7FB8AD"/></linearGradient></defs>
-       <circle cx="266" cy="36" r="23" fill="#FF9A5C" opacity=".92"/><circle cx="266" cy="36" r="37" fill="#FF9A5C" opacity=".14"/>
-       <path d="M28 154h264" stroke="#F06423" stroke-width="7" stroke-linecap="round"/>
+       <circle cx="270" cy="34" r="15" fill="#E88355" opacity=".9"/><circle cx="270" cy="34" r="25" fill="#E88355" opacity=".14"/>
+       <path d="M28 154h264" stroke="#C94F18" stroke-width="6" stroke-linecap="round" opacity=".85"/>
        <path d="M48 154V84c0-8 6-14 14-14h34c8 0 14 6 14 14v70Z" fill="url(#phHomeB-${uidPh})"/>
        <path d="M118 154V52c0-10 8-18 18-18h42c10 0 18 8 18 18v102Z" fill="url(#phHomeA-${uidPh})"/>
        <path d="M204 154V94c0-8 6-14 14-14h34c8 0 14 6 14 14v60Z" fill="#0A7A6B"/>
        <g fill="#075E54" opacity=".88"><rect x="63" y="88" width="13" height="13" rx="3"/><rect x="84" y="88" width="13" height="13" rx="3"/><rect x="63" y="112" width="13" height="13" rx="3"/><rect x="84" y="112" width="13" height="13" rx="3"/><rect x="136" y="56" width="15" height="15" rx="3"/><rect x="162" y="56" width="15" height="15" rx="3"/><rect x="136" y="84" width="15" height="15" rx="3"/><rect x="162" y="84" width="15" height="15" rx="3"/></g>
        <g fill="#FFF8EC" opacity=".9"><rect x="219" y="100" width="13" height="13" rx="3"/><rect x="240" y="100" width="13" height="13" rx="3"/><rect x="219" y="123" width="13" height="13" rx="3"/><rect x="240" y="123" width="13" height="13" rx="3"/></g>
-       <path d="M148 154v-30c0-6 5-11 11-11s11 5 11 11v30Z" fill="#F06423"/>
-       <path d="M38 132c18-8 34-10 50-5M232 132c16-6 32-5 48 2" fill="none" stroke="#FFF8EC" stroke-width="4" opacity=".35" stroke-linecap="round"/>`;
+       <path d="M148 154v-30c0-6 5-11 11-11s11 5 11 11v30Z" fill="#C94F18"/>`;
   return `<span class="media-placeholder ${car ? 'is-car' : 'is-home'} ${compact ? 'is-compact' : ''}" role="img" aria-label="${car ? 'سيارة بدون صورة' : 'عقار بدون صورة'}">
-    <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs><linearGradient id="phg-${car ? 'car' : 'home'}-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A7A6B"/><stop offset=".62" stop-color="#075E54"/><stop offset="1" stop-color="#032F2B"/></linearGradient></defs><rect width="320" height="180" fill="url(#phg-${car ? 'car' : 'home'}-${uidPh})"/><circle cx="24" cy="18" r="58" fill="#FFF8EC" opacity=".08"/><circle cx="308" cy="168" r="76" fill="#F06423" opacity=".15"/><path d="M0 158c58-20 112-28 168-22 58 6 104 2 152-16v60H0Z" fill="#032F2B" opacity=".22"/>${scene}</svg>
+    <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="phg-${car ? 'car' : 'home'}-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A7A6B"/><stop offset=".62" stop-color="#075E54"/><stop offset="1" stop-color="#032F2B"/></linearGradient></defs><rect width="320" height="180" fill="url(#phg-${car ? 'car' : 'home'}-${uidPh})"/><circle cx="24" cy="18" r="58" fill="#FFF8EC" opacity=".07"/><circle cx="308" cy="168" r="76" fill="#E88355" opacity=".12"/><path d="M0 158c58-20 112-28 168-22 58 6 104 2 152-16v60H0Z" fill="#032F2B" opacity=".2"/>${scene}</svg>
   </span>`;
 }
 function mediaHTML(it) {
@@ -1059,10 +1024,11 @@ function card(it) {
   const imgs = it.images || [];
   const dots = imgs.length > 1 ? `<div class="carousel">${imgs.slice(0, 5).map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : '';
   const lay = S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : 'grid';
-  const btnFav = `<button type="button" class="fav ${on ? 'on' : ''}" data-fav="${k}" aria-pressed="${on}" aria-label="المفضلة">${ico('heart')}</button>`;
-  const btnCmp = `<button type="button" class="cmpb ${cm ? 'on' : ''}" data-cmp="${k}" aria-pressed="${cm}" aria-label="أضف للمقارنة" title="قارن">${ico('cmp')}</button>`;
+  const closed = isClosedListing(it);
+  const btnFav = closed ? '' : `<button type="button" class="fav ${on ? 'on' : ''}" data-fav="${k}" aria-pressed="${on}" aria-label="المفضلة">${ico('heart')}</button>`;
+  const btnCmp = closed ? '' : `<button type="button" class="cmpb ${cm ? 'on' : ''}" data-cmp="${k}" aria-pressed="${cm}" aria-label="أضف للمقارنة" title="قارن">${ico('cmp')}</button>`;
   const btnPrev = `<button type="button" class="hover-cta" data-expand="${k}" aria-label="معاينة سريعة">${ico('expand')}معاينة</button>`;
-  const rate = ratingInlineHTML(it);
+  const rate = closed ? `<div class="rate-line closed-line"><span>${ico('check')}${closedLabel(it)} · سيختفي خلال يوم</span></div>` : ratingInlineHTML(it);
   const seal = sealHTML(it);
   const rateBlock = lay === 'list'
     ? `<div class="rate-line rate-line--list" data-rate-line="${it.type}:${it.id}">${rate.replace(/<div class="rate-line"[^>]*>|<\/div>\s*$/g, '')}</div>`
@@ -1070,9 +1036,9 @@ function card(it) {
 
   // ===== عرض الشرايط: كل حاجة في سطر واحد مضغوط =====
   if (lay === 'list') {
-    return `<a class="card reveal card--list" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
+    return `<a class="card reveal card--list ${closed ? 'is-closed' : ''}" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
       <div class="thumb">${mediaHTML(it)}
-        <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}${viewsHTML(it)}
+        <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}${closedBadgeHTML(it)}${viewsHTML(it)}
         ${dots}${btnPrev}</div>
       <div class="cb cb--list">
         <div class="list-top">
@@ -1091,9 +1057,9 @@ function card(it) {
   }
 
   // ===== العروض الأخرى (grid / medium): زي الأصل — الختم والأزرار على الصورة، السعر فوق =====
-  return `<a class="card reveal card--${lay}" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
+  return `<a class="card reveal card--${lay} ${closed ? 'is-closed' : ''}" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
     <div class="thumb">${mediaHTML(it)}
-      <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}${viewsHTML(it)}
+      <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}${closedBadgeHTML(it)}${viewsHTML(it)}
       ${dots}
       ${btnPrev}</div>
     <div class="cb"><div class="price">${price(it)}</div>
@@ -1201,6 +1167,7 @@ function openRatingModal(type, id, title = '') {
   if (!S.user) return requireAuth(() => openRatingModal(type, id, title));
   if (S.suspended) return toast('حسابك موقوف ولا يمكنك التقييم', true);
   const item = itByKey(type, id);
+  if (isClosedListing(item)) return toast('هذا الإعلان انتهى ولا يمكن تقييمه', true);
   if (item.seller_id && item.seller_id === S.user.id) return toast('لا يمكنك تقييم إعلانك', true);
   const k = type + ':' + id;
   const cur = getLocalRating(k);
@@ -1319,7 +1286,7 @@ function expandHTML(it) {
     <div class="expand-gal" data-gal>
       ${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(it.title)}">` : placeholderHTML(it.type)}
       ${imgs.length > 1 ? `<button type="button" class="gal-nav next" data-gal-nav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gal-nav prev" data-gal-nav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gal-count" data-gal-count>1 / ${imgs.length}</span>` : ''}
-      ${sealHTML(it)}
+      ${sealHTML(it)}${closedBadgeHTML(it)}
     </div>
     ${imgs.length > 1 ? `<div class="expand-thumbs" data-thumbs>${imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}
     <div class="expand-info">
@@ -1614,7 +1581,7 @@ function viewHome() {
   const ICON = { grid: 'grid', medium: 'list', list: 'list' };
   const gridCls = S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : '';
   $('#view').innerHTML = `
-  <section class="hero reveal"><div class="wrap"><div>
+  <section class="hero"><div class="wrap"><div>
     <h1>من البائع إلى المشتري، بدون وسيط</h1>
     <p class="lead">اعرض عقارك أو سيارتك، أو تصفّح العروض وتواصل مع صاحبها مباشرة. بلا عمولات ولا انتظار.</p>
     <div class="seg" role="tablist"><button class="on" data-seg="real-estate">${ico('building')}عقارات</button><button data-seg="cars">${ico('car')}سيارات</button></div>
@@ -1970,7 +1937,7 @@ async function viewAccount() {
           });
           await Promise.all(Object.entries(missing).filter(([, ids]) => ids.length).map(async ([t, ids]) => {
             const { data, error } = await sb.from(TYPES[t].publicTable).select(PUBLIC_COLS[t])
-              .eq('status', 'available').eq('is_hidden', false).in('id', ids);
+              .eq('is_hidden', false).in('id', ids);
             if (error) throw error;
             mergeItems(t, data || []);
           }));
@@ -2168,7 +2135,7 @@ function viewPrivacy() {
 // ===== الراوتر =====
 function route() {
   if (!IS_HOME) return;
-  const h = (location.hash || '#/').replace('#/', '').split('?')[0]; markNav(); scrollTo(0, 0);
+  const h = (location.hash || '#/').replace('#/', '').split('?')[0]; markNav(); scrollTo({ top: 0, left: 0, behavior: 'auto' });
   closeExpand(true);
   const done = () => h === 'real-estate' ? viewBrowse('real_estate') : h === 'cars' ? viewBrowse('car') : h === 'add' ? viewAdd() : h.startsWith('edit/') ? viewAdd({ type: h.split('/')[1] === 'car' ? 'car' : 'real_estate', id: h.split('/')[2] }) : h === 'compare' ? viewCompare() : h === 'admin' ? viewAdmin() : h === 'account' ? viewAccount() : h === 'privacy' ? viewPrivacy() : viewHome();
   done(); initUI(); reveal(); renderCmpBar();
@@ -2288,7 +2255,7 @@ const AUDIT_LABELS = {
   admin_note_created: 'إنشاء ملاحظة إدارة', admin_note_updated: 'تعديل ملاحظة إدارة', admin_note_deleted: 'حذف ملاحظة إدارة',
   contact_revealed: 'عرض رقم بائع', account_deletion_requested: 'طلب حذف حساب',
   account_deletion_cancelled: 'إلغاء طلب حذف حساب', account_deletion_completed: 'اكتمال حذف حساب',
-  account_deletion_status_changed: 'تغيير حالة حذف حساب'
+  account_deletion_status_changed: 'تغيير حالة حذف حساب', retention_cleanup_run: 'تنظيف تلقائي للمنتهي'
 };
 function tabAudit() {
   const pending = A.deletionRequests.filter(r => r.status === 'pending');
@@ -2297,12 +2264,50 @@ function tabAudit() {
     const actor = e.actor_id ? ((A.umap.get(e.actor_id) || {}).full_name || String(e.actor_id).slice(0, 8)) : 'النظام';
     return `<tr><td>${esc(dtstr(e.created_at))}</td><td><b>${esc(AUDIT_LABELS[e.event_type] || e.event_type)}</b><small>${esc(e.actor_role || '')}</small></td><td>${esc(actor)}</td><td>${esc(e.target_type || '—')}<small dir="ltr">${esc(e.target_id || '')}</small></td><td><code class="audit-details" dir="ltr">${esc(JSON.stringify(e.details || {}))}</code></td></tr>`;
   }).join('');
-  $('#adb').innerHTML = `${A.auditUnavailable ? '<div class="a-alert bad"><span>سجل التدقيق غير مفعّل بعد. شغّل SQL الإصلاح السابع ثم اضغط تحديث.</span></div>' : ''}
+  $('#adb').innerHTML = `<div class="a-card"><h3>تنظيف الإعلانات المنتهية والصور</h3>
+    <p>المباع/المؤجر يظهر يوماً واحداً ثم يُحذف مع بياناته وصوره. المخفي يُحذف بعد 7 أيام. قاعدة البيانات تُنظّف كل ساعة تلقائياً؛ هذا الزر ينفّذ الآن ويحذف ملفات Storage المنتظرة فعلياً عبر Storage API.</p>
+    <div class="row"><button type="button" class="btn btn-o btn-s" id="retentionStatus">معاينة المستحق</button><button type="button" class="btn btn-p btn-s" id="retentionRun">تنظيف المنتهي الآن</button></div>
+    <p id="retentionOut" aria-live="polite"></p></div>
+    ${A.auditUnavailable ? '<div class="a-alert bad"><span>سجل التدقيق غير مفعّل بعد. شغّل SQL الإصلاح السابع ثم اضغط تحديث.</span></div>' : ''}
     <div class="a-card"><h3>طلبات حذف الحساب ${pending.length ? `<small>${pending.length} قيد المعالجة</small>` : ''}</h3>
     <p>عند الإكمال: احذف مستخدم Auth من Supabase Dashboard أولاً، وراجع ملفات Storage الخاصة به، ثم اضغط «إكمال بعد حذف Auth» لتجهيل البروفايل وإغلاق الطلب. الإلغاء يستعيد الإعلانات التي أُخفيت بسبب الطلب فقط.</p>
     ${A.deletionRequests.length ? `<div class="a-tw"><table class="a-tbl"><thead><tr><th>وقت الطلب</th><th>الحساب</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>${reqRows}</tbody></table></div>` : empty('لا توجد طلبات حذف', 'ستظهر هنا طلبات حذف الحساب.')}</div>
     <div class="a-card"><h3>آخر أحداث التدقيق <small>أحدث 100 حدث</small></h3>
     ${A.audit.length ? `<div class="a-tw"><table class="a-tbl"><thead><tr><th>الوقت</th><th>الحدث</th><th>الفاعل</th><th>الهدف</th><th>التفاصيل</th></tr></thead><tbody>${auditRows}</tbody></table></div>` : empty('لا توجد أحداث بعد', 'ستبدأ الأحداث بالظهور بعد تشغيل SQL الإصلاح السابع.')}</div>`;
+  const retOut = $('#retentionOut');
+  const retText = r => `مباع مستحق: ${(r.sold_cars_due||0)+(r.sold_properties_due||0)} · مخفي مستحق: ${(r.hidden_cars_due||0)+(r.hidden_properties_due||0)} · ملفات Storage منتظرة: ${r.storage_queue_pending||0}`;
+  if ($('#retentionStatus')) $('#retentionStatus').onclick = async e => {
+    e.currentTarget.disabled = true;
+    const r = await sb.rpc('admin_retention_status');
+    e.currentTarget.disabled = false;
+    if (r.error) return toast('شغّل SQL الاحتفاظ أولاً: ' + errMsg(r.error), true);
+    retOut.textContent = retText(r.data || {});
+  };
+  if ($('#retentionRun')) $('#retentionRun').onclick = async e => {
+    if (!confirm('تنظيف كل ما تجاوز مدته الآن وحذف ملفاته من Storage نهائياً؟')) return;
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'جاري التنظيف…';
+    try {
+      const r = await sb.rpc('admin_retention_cleanup');
+      if (r.error) throw r.error;
+      const queue = (r.data && r.data.storage_queue) || [], done = [];
+      for (const bucket of ['listing-images', 'ownership-docs']) {
+        const rows = queue.filter(x => x.bucket_id === bucket);
+        for (let i = 0; i < rows.length; i += 100) {
+          const part = rows.slice(i, i + 100);
+          const del = await sb.storage.from(bucket).remove(part.map(x => x.object_path));
+          if (del.error) throw del.error;
+          done.push(...part.map(x => x.id));
+        }
+      }
+      if (done.length) {
+        const mark = await sb.rpc('admin_retention_storage_done', { p_ids: done });
+        if (mark.error) throw mark.error;
+      }
+      retOut.textContent = retText(r.data || {}) + ` · حُذف فعلياً من Storage: ${done.length} ملف`;
+      toast('اكتمل تنظيف المنتهي والصور');
+      await adminLoad(); drawAdmin();
+    } catch (x) { toast(errMsg(x), true); btn.disabled = false; btn.textContent = 'تنظيف المنتهي الآن'; }
+  };
   $$('[data-delreq]').forEach(b => b.onclick = async () => {
     const [id, status] = b.dataset.delreq.split(':');
     const msg = status === 'completed'
@@ -2956,11 +2961,12 @@ async function viewDetail() {
     ? `<div class="seal-lg">${ico('shield')}<div><b>موثّق بمباشر</b><small>تم التحقق من أن البائع هو مالك ${ownerWord} وليس وسيطاً</small></div></div>`
     : '';
   // [جديد] النجوم في صفحة التفاصيل
-  const rateBox = `<div class="panel" data-rate-detail="${k}" style="margin-top:16px">${ratingDetailInner(it, k)}</div>`;
+  const closed = isClosedListing(it);
+  const rateBox = closed ? `<div class="panel closed-panel" style="margin-top:16px">${ico('check')}<b>${closedLabel(it)}</b><p>هذا الإعلان انتهى، وسيختفي نهائياً خلال يوم من إغلاقه. التواصل والتقييم متوقفان.</p></div>` : `<div class="panel" data-rate-detail="${k}" style="margin-top:16px">${ratingDetailInner(it, k)}</div>`;
   root.innerHTML = `<div class="page"><div class="wrap">
   <div class="crumb"><a href="index.html#/">الرئيسية</a>${ico('arrowL')}<a href="index.html#/${type === 'car' ? 'cars' : 'real-estate'}">${T.label}</a>${ico('arrowL')}<span>${esc(it.title)}</span></div>
   <div class="dg"><div>
-    <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">`  : placeholderHTML(type)}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount">1 / ${imgs.length}</span>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}${sealHTML(it)}</div>
+    <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">`  : placeholderHTML(type)}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount">1 / ${imgs.length}</span>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}${sealHTML(it)}${closedBadgeHTML(it)}</div>
       ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<button class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}</div>
     <div class="panel mobile-summary"><div class="big">${price(it)}</div><h1>${esc(it.title)}</h1><div class="loc">${ico('pin')}${esc(it.location)}</div>${sealBox}</div>
     <div class="panel" style="margin-top:16px"><h2>التفاصيل</h2><div class="sg">${rows.filter(r => r[2] != null && r[2] !== '').map(([i, l, v]) => `<div>${ico(i)}<span><small>${l}</small><b>${esc(v)}</b></span></div>`).join('')}</div></div>
@@ -2968,23 +2974,23 @@ async function viewDetail() {
     ${rateBox}</div>
   <aside><div class="panel summary-panel"><div class="big">${price(it)}</div><h1 style="font-size:1.3rem;margin:6px 0">${esc(it.title)}</h1>
     <div class="loc">${ico('pin')}${esc(it.location)}</div><small style="color:var(--mut)">نُشر في ${when(it.created_at)} · ${it.views || 0} مشاهدة</small>
-    ${sealBox}<div class="row" style="margin-top:16px"><button class="btn btn-o" data-cmp="${k}" id="dcmp" aria-pressed="false">${ico('cmp')}<span>قارن</span></button><button class="btn btn-o" data-fav="${k}" id="dfav" aria-pressed="${S.favs.has(k)}">${ico('heart')}<span>المفضلة</span></button><button class="btn btn-o" id="shr">${ico('share')}مشاركة</button></div></div>
-    <div class="panel" id="seller"><h2>التواصل مع البائع</h2>${isOwner ? `<p style="margin-bottom:12px">هذا إعلانك.</p><div class="row"><a class="btn btn-p" href="index.html#/edit/${type}/${it.id}">تعديل الإعلان</a><a class="btn btn-o" href="index.html#/account">حسابي</a></div>` : `<p style="color:var(--mut);margin-bottom:12px">سجّل دخولك لتظهر لك وسائل التواصل مع البائع.</p><button class="btn btn-p btn-w" id="showC">${ico('phone')}إظهار وسائل التواصل</button>`}</div></aside></div></div>${isOwner ? '' : `<div class="mobile-contact"><div class="mc-price">${price(it)}</div><button type="button" class="btn btn-p" id="mobileContact">${ico('phone')}تواصل مع البائع</button></div>`}</div>`;
+    ${sealBox}<div class="row" style="margin-top:16px">${closed ? `<span class="closed-chip">${ico('check')}${closedLabel(it)}</span>` : `<button class="btn btn-o" data-cmp="${k}" id="dcmp" aria-pressed="false">${ico('cmp')}<span>قارن</span></button><button class="btn btn-o" data-fav="${k}" id="dfav" aria-pressed="${S.favs.has(k)}">${ico('heart')}<span>المفضلة</span></button>`}<button class="btn btn-o" id="shr">${ico('share')}مشاركة</button></div></div>
+    <div class="panel" id="seller"><h2>التواصل مع البائع</h2>${closed ? `<p style="margin-bottom:12px">${closedLabel(it)}، والتواصل مع البائع متوقف.</p>` : isOwner ? `<p style="margin-bottom:12px">هذا إعلانك.</p><div class="row"><a class="btn btn-p" href="index.html#/edit/${type}/${it.id}">تعديل الإعلان</a><a class="btn btn-o" href="index.html#/account">حسابي</a></div>` : `<p style="color:var(--mut);margin-bottom:12px">سجّل دخولك لتظهر لك وسائل التواصل مع البائع.</p><button class="btn btn-p btn-w" id="showC">${ico('phone')}إظهار وسائل التواصل</button>`}</div></aside></div></div>${isOwner || closed ? '' : `<div class="mobile-contact"><div class="mc-price">${price(it)}</div><button type="button" class="btn btn-p" id="mobileContact">${ico('phone')}تواصل مع البائع</button></div>`}</div>`;
   initGallery(imgs, it.title);
-  $('#dfav').classList.toggle('on', S.favs.has(k));
+  if ($('#dfav')) $('#dfav').classList.toggle('on', S.favs.has(k));
   $('#shr').onclick = async () => { const data = { title: it.title, text: 'شوف الإعلان ده في مباشر', url: location.href }; try { if (navigator.share && (!navigator.canShare || navigator.canShare(data))) await navigator.share(data); else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(location.href); toast('تم نسخ الرابط'); } else prompt('انسخ الرابط:', location.href); } catch (x) { if (!x || x.name !== 'AbortError') toast('تعذّرت المشاركة، انسخ الرابط من شريط العنوان', true); } };
   syncCmpUI();
   $('.dg').insertAdjacentHTML('afterend', '<section class="similar" id="simWrap" hidden></section>');
   initUI(); reveal();
   loadSimilar(it);
-  if (!isOwner) setupReport(it);
+  if (!isOwner && !closed) setupReport(it);
   // [جديد] جلب ملخص التقييم وتحديث النجوم
   window.__detailRatingKey = k;
   fetchRatingSummary(type, it.id).then(r => {
     S.ratings[k] = r;
     renderDetailRating(type, it.id);
   });
-  if (isOwner) return;
+  if (isOwner || closed) return;
   const mc = $('#mobileContact');
   if (mc) mc.onclick = () => { const b = $('#showC'); if (b) b.click(); else $('#seller').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('#showC').onclick = () => requireAuth(async () => {
