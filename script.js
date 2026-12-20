@@ -872,15 +872,17 @@ function placeholderHTML(type, compact = false) {
   const car = type === 'car';
   const uidPh = ++placeholderSeq;
   const scene = car
-    ? `<defs><linearGradient id="phCarBody-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF8EC"/><stop offset=".55" stop-color="#DCEFE8"/><stop offset="1" stop-color="#9CC9BC"/></linearGradient><linearGradient id="phCarGlass-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#BFE3D8"/><stop offset="1" stop-color="#5FA79A"/></linearGradient></defs>
-       <circle cx="258" cy="38" r="24" fill="#FF9A5C" opacity=".92"/><circle cx="258" cy="38" r="38" fill="#FF9A5C" opacity=".14"/>
-       <path d="M18 148c46-12 92-18 142-18s96 6 142 18" fill="none" stroke="#FFF8EC" stroke-width="3" opacity=".28" stroke-linecap="round"/>
-       <path d="M42 126c4-20 18-31 42-36l28-27c10-10 24-15 42-15h34c20 0 36 7 50 21l25 24c24 5 37 16 40 33 1 8-5 13-15 13H57c-10 0-17-5-15-13Z" fill="url(#phCarBody-${uidPh})"/>
-       <path d="M96 91l25-25c8-8 19-12 33-12h8v37H96Zm78-37h14c15 0 28 6 39 17l20 20h-73V54Z" fill="url(#phCarGlass-${uidPh})" opacity=".95"/>
-       <path d="M48 119h248" stroke="#F06423" stroke-width="7" stroke-linecap="round"/>
-       <circle cx="96" cy="137" r="19" fill="#032F2B"/><circle cx="96" cy="137" r="8" fill="#FFF8EC"/><circle cx="96" cy="137" r="3.5" fill="#F06423"/>
-       <circle cx="248" cy="137" r="19" fill="#032F2B"/><circle cx="248" cy="137" r="8" fill="#FFF8EC"/><circle cx="248" cy="137" r="3.5" fill="#F06423"/>
-       <path d="M286 108h13M45 108H34" stroke="#FFD9A8" stroke-width="7" stroke-linecap="round"/>`
+    ? `<defs><linearGradient id="phCarBody-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFEFA"/><stop offset=".48" stop-color="#EAF4EF"/><stop offset="1" stop-color="#A9CFC2"/></linearGradient><linearGradient id="phCarGlass-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#0A7A6B"/><stop offset="1" stop-color="#032F2B"/></linearGradient><linearGradient id="phCarSwoosh-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FF9A5C"/><stop offset="1" stop-color="#F06423"/></linearGradient></defs>
+       <path d="M12 132C76 72 176 30 308 22c-54 20-96 48-126 84-38 10-96 16-170 26Z" fill="url(#phCarSwoosh-${uidPh})" opacity=".92"/>
+       <path d="M8 104h58M2 118h72M18 90h44" stroke="#FFF8EC" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+       <path d="M34 128c8-18 28-27 58-31l34-24c13-10 30-15 52-15h28c24 0 44 9 60 27l18 18c20 4 31 12 34 25 1 8-5 13-16 13H51c-12 0-20-5-17-13Z" fill="url(#phCarBody-${uidPh})"/>
+       <path d="M105 96l29-21c10-7 23-11 39-11h5v32h-73Zm87-32h15c18 0 33 7 46 21l11 11h-72V64Z" fill="url(#phCarGlass-${uidPh})"/>
+       <path d="M58 112c54-16 128-18 214-5l-12 12c-68-8-132-6-190 5Z" fill="url(#phCarSwoosh-${uidPh})"/>
+       <path d="M42 130c42-8 88-11 138-9" fill="none" stroke="#075E54" stroke-width="5" stroke-linecap="round" opacity=".72"/>
+       <path d="M286 108l24 4-6 10h-22Z" fill="#FFD9A8"/>
+       <circle cx="94" cy="139" r="22" fill="#032F2B"/><circle cx="94" cy="139" r="13" fill="none" stroke="#F06423" stroke-width="5"/><path d="M94 128v22M83 139h22M86 131l16 16M102 131l-16 16" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round"/>
+       <circle cx="252" cy="139" r="22" fill="#032F2B"/><circle cx="252" cy="139" r="13" fill="none" stroke="#F06423" stroke-width="5"/><path d="M252 128v22M241 139h22M244 131l16 16M260 131l-16 16" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round"/>
+       <path d="M24 160h272" stroke="#032F2B" stroke-width="5" stroke-linecap="round" opacity=".38"/>`
     : `<defs><linearGradient id="phHomeA-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFF8EC"/><stop offset="1" stop-color="#DCEFE8"/></linearGradient><linearGradient id="phHomeB-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#BFE3D8"/><stop offset="1" stop-color="#7FB8AD"/></linearGradient></defs>
        <circle cx="266" cy="36" r="23" fill="#FF9A5C" opacity=".92"/><circle cx="266" cy="36" r="37" fill="#FF9A5C" opacity=".14"/>
        <path d="M28 154h264" stroke="#F06423" stroke-width="7" stroke-linecap="round"/>
@@ -1491,7 +1493,9 @@ function bindLayoutControls() {
 }
 
 function initHomeGlow() {
-  const sec = $('[data-glow-section]');
+  $$('[data-glow-section]').forEach(sec => bindHomeGlow(sec));
+}
+function bindHomeGlow(sec) {
   if (!sec || sec.dataset.glowBound) return;
   sec.dataset.glowBound = '1';
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1539,7 +1543,7 @@ function viewHome() {
       ${layoutControlHTML()}
       <a class="btn btn-o" href="#/real-estate">كل العقارات</a></div></div>
     <div class="grid ${gridCls}" data-grid="real_estate" data-wheel="real_estate">${homeItems('real_estate').map(card).join('') || empty('لا توجد عقارات بعد', 'كن أول من يعرض عقاراً.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
-  <section class="sec alt home-sec"><div class="wrap"><div class="sh"><div><h2 data-home-title="car">${S.homeMode.car === 'rated' ? 'السيارات الأعلى تقييماً' : 'أحدث السيارات'}</h2></div><div class="sh-actions">
+  <section class="sec alt home-sec home-sec--cars" data-glow-section><div class="wrap"><div class="sh"><div><h2 data-home-title="car">${S.homeMode.car === 'rated' ? 'السيارات الأعلى تقييماً' : 'أحدث السيارات'}</h2></div><div class="sh-actions">
       ${homeModeControlHTML('car')}
       ${layoutControlHTML()}
       <a class="btn btn-o" href="#/cars">كل السيارات</a></div></div>
@@ -1610,14 +1614,17 @@ async function viewBrowse(type) {
     }
     if (!(location.hash || '').startsWith(type === 'car' ? '#/cars' : '#/real-estate')) return;
   }
-  $('#view').innerHTML = `<div class="page"><div class="wrap"><h1>${T.label}</h1><p class="sub">${type === 'car' ? 'سيارات جديدة ومستعملة من أصحابها مباشرة' : 'شقق وفلل وأراضٍ ومحلات للبيع والإيجار'}</p>
-  <div class="browse"><form class="filters" id="ff"><h3>الفلترة <button type="button" class="btn btn-s" id="rs">مسح</button></h3>
-    <div class="f"><label>بحث</label><input class="in" name="q" value="${esc(S.q)}" placeholder="عنوان، ماركة، مدينة…"></div>
-    <div class="f"><label>المدينة / المنطقة</label><input class="in" name="loc"></div>
-    <div class="two"><div class="f"><label>السعر من</label><input class="in" type="number" min="0" name="pmin"></div><div class="f"><label>إلى</label><input class="in" type="number" min="0" name="pmax"></div></div>
-    ${FILTERS[type]()}</form>
-  <div><div class="bar"><button type="button" class="btn btn-o ftog" id="ft" aria-expanded="false">${ico('sliders')}الفلترة</button><span class="cnt" id="cnt"></span><button type="button" class="btn btn-o btn-s" id="shareSearch">${ico('share')}مشاركة البحث</button>
+  $('#view').innerHTML = `<div class="page browse-page browse-page--${type}"><div class="wrap">
+  <header class="browse-hero"><div class="browse-hero-copy"><span class="browse-eyebrow">${ico(T.icon)} مباشر · من المالك إليك</span><h1>كل ${T.label}</h1><p class="sub">${type === 'car' ? 'سيارات جديدة ومستعملة من أصحابها مباشرة، بلا وسيط ولا عمولة.' : 'شقق وفلل وأراضٍ ومحلات للبيع والإيجار من أصحابها مباشرة.'}</p></div><div class="browse-hero-stat"><b>${S.counts[type] ?? S.items[type].length}</b><span>إعلان متاح</span><small>ابحث، فلتر، وقارن براحتك</small></div></header>
+  <div class="browse"><form class="filters" id="ff" aria-label="فلاتر البحث"><div class="filters-head"><div><h3>${ico('sliders')} الفلترة</h3><p>تتحدث النتائج فوراً</p></div><div class="filters-head-actions"><button type="button" class="btn btn-s" id="rs">مسح</button><button type="button" class="filters-close" id="filterClose" aria-label="إغلاق الفلاتر">${ico('x')}</button></div></div>
+    <div class="f filter-search"><label>بحث سريع</label><input class="in" name="q" value="${esc(S.q)}" placeholder="عنوان، ماركة، مدينة…"></div>
+    <div class="f"><label>المدينة / المنطقة</label><input class="in" name="loc" placeholder="مثال: الخرطوم"></div>
+    <div class="two"><div class="f"><label>السعر من</label><input class="in" type="number" min="0" name="pmin" placeholder="0"></div><div class="f"><label>السعر إلى</label><input class="in" type="number" min="0" name="pmax" placeholder="بدون حد"></div></div>
+    ${FILTERS[type]()}
+    <button type="submit" class="btn btn-p filters-apply">عرض النتائج</button></form>
+  <div class="browse-results"><div class="bar"><button type="button" class="btn btn-o ftog" id="ft" aria-expanded="false">${ico('sliders')}الفلترة</button><span class="cnt" id="cnt"></span><button type="button" class="btn btn-o btn-s" id="shareSearch">${ico('share')}مشاركة البحث</button>
     ${layoutControlHTML()}<select class="in" id="sort" aria-label="الترتيب"><option value="new">الأحدث</option><option value="low">الأرخص</option><option value="high">الأغلى</option></select></div>
+    <div class="active-filters" id="activeFilters" hidden></div>
     <div class="grid ${S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : ''}" id="res"></div></div></div></div></div>`;
   const ff = $('#ff');
   S.q = '';
@@ -1660,10 +1667,22 @@ async function viewBrowse(type) {
       else if (names.has(k)) ff.elements[k].value = val;
     });
   };
+  const FILTER_LABELS = { q:'بحث', loc:'المدينة', pmin:'السعر من', pmax:'السعر إلى', deal_type:'العملية', property_type:'نوع العقار', bedrooms_min:'غرف من', area_min:'مساحة من', brand:'الماركة', year_min:'سنة من', year_max:'سنة إلى', condition:'الحالة', transmission:'القير', fuel_type:'الوقود' };
+  const filterValueLabel = (k, val) => {
+    const maps = { deal_type:L.deal, property_type:L.prop, condition:L.cond, transmission:L.trans, fuel_type:L.fuel };
+    return maps[k]?.[val] || val;
+  };
+  const renderActiveFilters = (v) => {
+    const box = $('#activeFilters'); if (!box) return;
+    const active = Object.entries(v).filter(([k, val]) => k !== 'sort' && val !== '' && val != null);
+    box.hidden = !active.length;
+    box.innerHTML = active.length ? `<span>الفلاتر النشطة</span>${active.map(([k, val]) => `<button type="button" class="active-filter" data-clear-filter="${k}" aria-label="إزالة فلتر ${esc(FILTER_LABELS[k] || k)}">${esc(FILTER_LABELS[k] || k)}: ${esc(filterValueLabel(k, val))} ${ico('x')}</button>`).join('')}` : '';
+    $$('[data-clear-filter]', box).forEach(b => b.onclick = () => { const el = ff.elements[b.dataset.clearFilter]; if (el) el.value = ''; run(); });
+  };
   const run = () => {
     const v = Object.fromEntries(new FormData(ff)); v.sort = $('#sort').value;
     cur = applyFilters(type, v); shown = 24; $('#cnt').textContent = `${cur.length} نتيجة`;
-    syncChips(); writeURL(v); closeExpand(true); render();
+    syncChips(); renderActiveFilters(v); writeURL(v); closeExpand(true); render();
   };
   const reset = () => { [...ff.elements].forEach(el => { if (el.name) el.value = ''; }); $('#sort').value = 'new'; run(); };
   $$('#chips .chip').forEach(c => c.onclick = () => {
@@ -1675,12 +1694,12 @@ async function viewBrowse(type) {
     }
     run(); scrollTo({ top: 0, behavior: 'smooth' });
   });
-  ff.oninput = run; ff.onchange = run; ff.onsubmit = e => e.preventDefault(); $('#sort').onchange = run; $('#rs').onclick = reset;
+  ff.oninput = run; ff.onchange = run; ff.onsubmit = e => { e.preventDefault(); ff.classList.remove('open'); $('#ft')?.setAttribute('aria-expanded','false'); $('#res')?.scrollIntoView({ behavior:'smooth', block:'start' }); }; $('#sort').onchange = run; $('#rs').onclick = reset;
   $('#shareSearch').onclick = async () => {
     const url = location.href;
     try { if (navigator.share) await navigator.share({ title: 'مباشر - ' + T.label, url }); else { await navigator.clipboard.writeText(url); toast('تم نسخ رابط البحث'); } } catch { }
   };
-  $('#ft').onclick = () => { const open = ff.classList.toggle('open'); $('#ft').setAttribute('aria-expanded', open); }; bindLayoutControls(); readURL(); run();
+  $('#ft').onclick = () => { const open = ff.classList.toggle('open'); $('#ft').setAttribute('aria-expanded', open); }; const fc = $('#filterClose'); if (fc) fc.onclick = () => { ff.classList.remove('open'); $('#ft')?.setAttribute('aria-expanded','false'); }; bindLayoutControls(); readURL(); run();
 }
 
 // ===== إضافة إعلان =====
