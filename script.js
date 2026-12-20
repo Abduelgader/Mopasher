@@ -117,7 +117,7 @@ function initUI() {
       const atEnd = h > 0 && p > 0.92, show = scrollY > 280;
       fab.classList.toggle('show', show);
       fab.classList.toggle('down', !atEnd);
-      fab.setAttribute('aria-label', atEnd ? 'العودة إلى الأعلى' : 'النزول إلى الأسفل');
+      fab.setAttribute('aria-label', atEnd ? 'العودة إلى الأعلى' : 'النزول إلى الأسفل'); const fabText = fab.querySelector('span'); if (fabText) fabText.textContent = atEnd ? 'الأعلى' : 'الأسفل';
     };
     addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(initUI._upd); }, { passive: true });
     addEventListener('resize', initUI._upd);
@@ -591,7 +591,7 @@ function chrome() {
     <div class="toasts" aria-live="polite"></div>
     <div id="progress"><i></i></div>
     <div id="ribbon" role="status"></div>
-    <button id="fab" type="button">${ico('arrowL')}</button>
+    <button id="fab" type="button" aria-label="النزول إلى الأسفل">${ico('arrowL')}<span>الأسفل</span></button>
     <div class="modal" id="celebrate" role="dialog" aria-modal="true"><div class="cc"></div></div>
     <canvas id="confetti"></canvas>`;
   $('#burger').onclick = () => { const nav = $('#nav'), open = nav.classList.toggle('open'); $('#burger').setAttribute('aria-expanded', open); $('#burger').innerHTML = ico(open ? 'x' : 'menu'); };
@@ -732,6 +732,15 @@ const sealHTML = it => it.verified
   : '';
 const verBadge = it => it.verified ? `<span class="vchip ok">${ico('shield')}موثّق</span>` : it.ownership_doc ? `<span class="vchip wait">مستند قيد المراجعة</span>` : `<a class="vchip no" href="#/edit/${it.type}/${it.id}">ارفع مستند الملكية</a>`;
 const specHTML = it => specs(it).filter(Boolean).map(([i, t]) => `<span>${ico(i)}${esc(t)}</span>`).join('');
+function stripSpecsHTML(it) {
+  const more = it.type === 'car'
+    ? [it.fuel_type && ['fuel', L.fuel[it.fuel_type]], it.condition && ['shield', L.cond[it.condition]], it.color && ['image', it.color]]
+    : [it.property_type && ['building', L.prop[it.property_type]], it.floor_number != null && ['building', 'طابق ' + it.floor_number], it.deal_type && ['shield', L.deal[it.deal_type]]];
+  const seen = new Set();
+  return [...specs(it), ...more].filter(Boolean).filter(([, t]) => {
+    const key = String(t); if (seen.has(key)) return false; seen.add(key); return true;
+  }).slice(0, 5).map(([i, t]) => `<span>${ico(i)}${esc(t)}</span>`).join('');
+}
 
 /* المواصفات الإضافية (تظهر عند hover ضمن توسّع خفيف) */
 function extraSpecs(it) {
@@ -777,7 +786,7 @@ function placeholderHTML(type, compact = false) {
 function mediaHTML(it) {
   const imgs = it.images || [];
   if (!imgs.length) return placeholderHTML(it.type);
-  return `<span class="slide-stack" data-slide-stack>${imgs.map((u, i) => `<img class="card-slide ${i ? '' : 'on'}" ${i ? `data-src="${esc(u)}"` : `src="${esc(u)}"`} alt="${esc(it.title)}" loading="lazy">`).join('')}</span>${imgs.length > 1 ? `<span class="photo-count">${ico('eye')}${imgs.length}</span>` : ''}`;
+  return `<span class="slide-stack" data-slide-stack>${imgs.map((u, i) => `<img class="card-slide ${i ? '' : 'on'}" ${i ? `data-src="${esc(u)}"` : `src="${esc(u)}"`} alt="${esc(it.title)}" loading="lazy" decoding="async">`).join('')}</span>${imgs.length > 1 ? `<span class="photo-count">${ico('eye')}${imgs.length}</span>` : ''}`;
 }
 function advanceCard(card) {
   const slides = $$('.card-slide', card);
@@ -870,7 +879,7 @@ function card(it) {
         </div>
         <div class="list-middle">
           <div class="loc">${ico('pin')}${esc(it.location)}</div>
-          <div class="specs">${specHTML(it)}</div>
+          <div class="specs list-specs">${stripSpecsHTML(it)}</div>
         </div>
         <div class="list-bottom">
           <div class="price">${price(it)}</div>
