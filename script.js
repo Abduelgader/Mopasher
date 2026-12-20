@@ -233,7 +233,7 @@ function errMsg(e) {
   const m = (e && e.message) || '';
   if (/Invalid login/i.test(m)) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
   if (/already registered/i.test(m)) return 'هذا البريد مسجّل من قبل، جرّب تسجيل الدخول';
-  if (/Password should/i.test(m)) return 'كلمة المرور قصيرة، استخدم 6 أحرف على الأقل';
+  if (/Password should/i.test(m)) return 'كلمة المرور قصيرة، استخدم 8 أحرف على الأقل';
   if (/not confirmed/i.test(m)) return 'فعّل بريدك أولاً من الرسالة التي وصلتك';
   if (/bucket not found/i.test(m)) return 'مخزن الصور غير موجود، شغّل جزء Storage من ملف SQL';
   if (/does not exist|schema cache/i.test(m)) return 'جداول قاعدة البيانات غير موجودة أو ناقصة، شغّل ملف SQL كاملاً';
@@ -670,7 +670,7 @@ function openAuth(mode = 'login', cb) {
     ${reg ? `<div class="f"><label for="fn">الاسم الكامل</label><input class="in" id="fn" required autocomplete="name" placeholder="اسمك الكامل"></div>` : ''}
     <div class="f"><label for="em">البريد الإلكتروني</label><input class="in" id="em" type="email" required autocomplete="email" dir="ltr" placeholder="name@example.com"></div>
     ${reg ? `<div class="f"><label for="ph">رقم الهاتف (يظهر للمشتري المسجّل فقط)</label><input class="in" id="ph" type="tel" required autocomplete="tel" dir="ltr" placeholder="0912345678 أو +249912345678"></div>` : ''}
-    ${rst ? '' : `<div class="f"><label for="pw">كلمة المرور</label><div class="pw-wrap"><input class="in" id="pw" type="password" required minlength="6" autocomplete="${reg ? 'new' : 'current'}-password" dir="ltr" placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="إظهار كلمة المرور">${ico('eye')}</button></div></div>`}
+    ${rst ? '' : `<div class="f"><label for="pw">كلمة المرور</label><div class="pw-wrap"><input class="in" id="pw" type="password" required minlength="${reg ? 8 : 1}" autocomplete="${reg ? 'new' : 'current'}-password" dir="ltr" placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="إظهار كلمة المرور">${ico('eye')}</button></div></div>`}
     ${rst ? '' : `<div class="social-auth"><button type="button" class="social-btn google" data-oauth="google">${googleMark}<span>المتابعة بـ Google</span></button><button type="button" class="social-btn facebook" data-oauth="facebook">${facebookMark}<span>المتابعة بـ Facebook</span></button></div><div class="auth-divider"><span>أو بالبريد الإلكتروني</span></div>`}
     ${TURNSTILE_SITE_KEY ? '<div id="turnstileBox" class="turnstile-box"></div>' : ''}
     <div class="err" id="amErr" role="alert"></div>
@@ -1680,9 +1680,9 @@ async function viewAccount() {
       } else if (tab === 'profile') {
         const { data: pr } = await sb.from('profiles').select('full_name,phone').eq('id', S.user.id).single();
         tb.innerHTML = `<form class="box" id="pf" style="margin-bottom:16px"><div class="fg"><div class="f"><label for="pn">الاسم الكامل</label><input class="in" id="pn" required value="${esc(pr?.full_name)}"></div><div class="f"><label for="pp">رقم الهاتف</label><input class="in" id="pp" dir="ltr" required value="${esc(pr?.phone)}"></div><div class="f full"><label>البريد الإلكتروني</label><input class="in" dir="ltr" value="${esc(S.user.email)}" disabled></div><button class="btn btn-p full" type="submit">حفظ البيانات</button></div></form>
-          <form class="box" id="pwf"><div class="fg"><div class="f"><label for="np">كلمة مرور جديدة</label><input class="in" id="np" type="password" minlength="6" required dir="ltr" autocomplete="new-password"></div><div class="f" style="align-self:end"><button class="btn btn-o" type="submit">تغيير كلمة المرور</button></div></div></form>`;
+          <form class="box" id="pwf"><div class="fg"><div class="f"><label for="cp">كلمة المرور الحالية</label><input class="in" id="cp" type="password" dir="ltr" autocomplete="current-password" placeholder="لو دخلت بـ Google/Facebook خليها فاضية"></div><div class="f"><label for="np">كلمة مرور جديدة</label><input class="in" id="np" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><div class="f" style="align-self:end"><button class="btn btn-o" type="submit">تغيير كلمة المرور</button></div></div></form>`;
         $('#pf').onsubmit = async e => { e.preventDefault(); const full_name = $('#pn').value.trim(), phone = normPhone($('#pp').value); if (!phone) return toast('رقم الهاتف غير صالح، اكتبه مثل 0912345678 أو +249912345678', true); const { error } = await sb.from('profiles').update({ full_name, phone }).eq('id', S.user.id); if (error) return toast(errMsg(error), true); await sb.auth.updateUser({ data: { full_name, phone } }); $('#pp').value = phone; toast('تم حفظ بياناتك'); };
-        $('#pwf').onsubmit = async e => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: $('#np').value }); if (error) return toast(errMsg(error), true); $('#np').value = ''; toast('تم تغيير كلمة المرور'); };
+        $('#pwf').onsubmit = async e => { e.preventDefault(); const cp = $('#cp').value; const payload = { password: $('#np').value }; if (cp) payload.current_password = cp; const { error } = await sb.auth.updateUser(payload); if (error) return toast(/current_password|current password/i.test(error.message || '') ? 'اكتب كلمة المرور الحالية الصحيحة' : /reauthentication/i.test(error.message || '') ? 'سجّل خروج ودخول تاني، وبعدها غيّر كلمة المرور' : errMsg(error), true); $('#cp').value = ''; $('#np').value = ''; toast('تم تغيير كلمة المرور'); };
       } else {
         const [{ data }, senderProfiles] = await Promise.all([
           sb.from('messages').select('*').eq('receiver_id', S.user.id).order('created_at', { ascending: false }),
