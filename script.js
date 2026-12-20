@@ -58,7 +58,7 @@ const IC = {
   star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>'
 };
 const ico = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
-const TYPES = { real_estate: { table: 'real_estates', label: 'عقارات', one: 'عقار', icon: 'building' }, car: { table: 'cars', label: 'سيارات', one: 'سيارة', icon: 'car' } };
+const TYPES = { real_estate: { table: 'real_estates', publicTable: 'real_estates_public', label: 'عقارات', one: 'عقار', icon: 'building' }, car: { table: 'cars', publicTable: 'cars_public', label: 'سيارات', one: 'سيارة', icon: 'car' } };
 const CUR = { SDG: 'ج.س', SAR: 'ر.س', QAR: 'ر.ق', AED: 'د.إ', EGP: 'ج.م', USD: '$' };
 const L = {
   deal: { sale: 'للبيع', rent: 'للإيجار' }, prop: { apartment: 'شقة', villa: 'فيلا', land: 'أرض', commercial: 'تجاري' },
@@ -551,7 +551,7 @@ const saveCmp = () => { try { localStorage.setItem('mubashir:cmp', JSON.stringif
 
 async function fetchType(type) {
   if (DEMO) return DEMO_ITEMS.filter(i => i.type === type);
-  const { data, error } = await sb.from(TYPES[type].table).select('*').eq('status', 'available').eq('is_hidden', false).order('created_at', { ascending: false }).limit(300);
+  const { data, error } = await sb.from(TYPES[type].publicTable).select('*').eq('status', 'available').eq('is_hidden', false).order('created_at', { ascending: false }).limit(300);
   if (error) throw error;
   return data.map(r => ({ ...r, type }));
 }
@@ -947,7 +947,7 @@ async function fetchRatingSummary(type, id) {
   const local = itByKey(type, id);
   if (!sb || !TYPES[type]) return ratingSummaryOf(local);
   try {
-    const { data, error } = await sb.from(TYPES[type].table)
+    const { data, error } = await sb.from(TYPES[type].publicTable)
       .select('rating_avg,rating_count').eq('id', id).maybeSingle();
     if (error || !data) return ratingSummaryOf(local);
     return ratingSummaryOf(data);
@@ -1550,7 +1550,7 @@ async function viewAdd(edit) {
   if (S.suspended) { $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('حسابك موقوف', 'لا يمكنك النشر حالياً. راجع رسائل الإدارة في حسابك.', `<a class="btn btn-p" href="#/account">حسابي</a>`)}</div></div>`; return; }
   let type = edit ? edit.type : 'real_estate', files = [], kept = [], item = null, docFile = null;
   if (edit) {
-    const { data } = await sb.from(TYPES[type].table).select('*').eq('id', edit.id).single();
+    const { data } = await sb.rpc('get_my_listing', { p_item_type: type, p_item_id: edit.id });
     if (!data || data.seller_id !== S.user.id) { $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('لا يمكنك تعديل هذا الإعلان', 'الإعلان غير موجود أو ليس ملكك.', `<a class="btn btn-p" href="#/account">حسابي</a>`)}</div></div>`; return; }
     item = data; kept = [...(data.images || [])];
   }
@@ -1650,7 +1650,9 @@ async function viewAccount() {
     const tb = $('#tb');
     try {
       if (tab === 'mine') {
-        const all = (await Promise.all(Object.keys(TYPES).map(async t => (await sb.from(TYPES[t].table).select('*').eq('seller_id', S.user.id).order('created_at', { ascending: false })).data?.map(r => ({ ...r, type: t })) || []))).flat();
+        const mine = await sb.rpc('get_my_listings');
+        if (mine.error) throw mine.error;
+        const all = mine.data || [];
         await loadAdminRatings(all);
         tb.innerHTML = all.length ? all.map(it => `<div class="li">${it.images?.[0] ? `<img src="${esc(it.images[0])}" alt="">` : `<div class="ph"></div>`}
           <div class="t"><b>${esc(it.title)}</b><small>${price(it)} · ${TYPES[it.type].one} · ${ico('eye')} ${it.views} مشاهدة · ${it.is_hidden ? 'مخفي من الإدارة' : it.status === 'available' ? 'منشور' : 'مغلق'}</small>${verBadge(it)}</div>
@@ -1732,12 +1734,11 @@ function adminIndex() {
   });
 }
 async function adminLoad() {
-  const q = t => sb.from(TYPES[t].table).select('*').order('created_at', { ascending: false }).limit(3000);
-  const [re, ca, rp, nt, us, st] = await Promise.all([q('real_estate'), q('car'),
+  const [al, rp, nt, us, st] = await Promise.all([sb.rpc('admin_listings'),
     sb.from('reports').select('*').order('created_at', { ascending: false }).limit(3000),
     sb.from('admin_notes').select('*'), sb.rpc('admin_users'), sb.rpc('admin_stats')]);
-  for (const r of [re, ca, rp, nt, us, st]) if (r.error) throw r.error;
-  A.list = [...re.data.map(r => ({ ...r, type: 'real_estate' })), ...ca.data.map(r => ({ ...r, type: 'car' }))].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  for (const r of [al, rp, nt, us, st]) if (r.error) throw r.error;
+  A.list = al.data || [];
   A.reps = rp.data; A.users = us.data || []; A.stats = st.data || {};
   A.notes = new Map(nt.data.map(n => [n.item_type + ':' + n.item_id, n]));
   adminIndex();
@@ -2237,7 +2238,7 @@ async function viewCompare() {
   let list;
   try {
     if (DEMO) list = DEMO_ITEMS.filter(i => ids.includes(String(i.id)));
-    else { const { data, error } = await sb.from(TYPES[type].table).select('*').in('id', ids); if (error) throw error; list = data.map(r => ({ ...r, type })); }
+    else { const { data, error } = await sb.from(TYPES[type].publicTable).select('*').in('id', ids); if (error) throw error; list = data.map(r => ({ ...r, type })); }
   } catch { root.innerHTML = `<div class="page"><div class="wrap">${empty('تعذّر تحميل المقارنة', 'حاول مرة أخرى.', `<a class="btn btn-p" href="${back}">رجوع</a>`)}</div></div>`; return; }
   list.sort((a, b) => ids.indexOf(String(a.id)) - ids.indexOf(String(b.id)));
   const found = list.map(i => String(i.id));
@@ -2354,7 +2355,7 @@ async function loadSimilar(it) {
     let pool;
     if (DEMO) pool = DEMO_ITEMS.filter(x => x.type === it.type && x.id !== it.id);
     else {
-      let q = sb.from(TYPES[it.type].table).select('*').eq('status', 'available').eq('is_hidden', false).neq('id', it.id);
+      let q = sb.from(TYPES[it.type].publicTable).select('*').eq('status', 'available').eq('is_hidden', false).neq('id', it.id);
       if (it.type === 'real_estate' && it.deal_type) q = q.eq('deal_type', it.deal_type);
       const { data, error } = await q.order('created_at', { ascending: false }).limit(60);
       if (error) throw error;
@@ -2434,7 +2435,7 @@ async function viewDetail() {
   let it;
   try {
     if (DEMO) it = DEMO_ITEMS.find(i => i.id === id) || DEMO_ITEMS.find(i => i.type === type);
-    else { const { data, error } = await sb.from(T.table).select('*').eq('id', id).single(); if (error) throw error; it = { ...data, type }; try { const vk = 'mubashir:v:' + id; if (!sessionStorage.getItem(vk)) { sessionStorage.setItem(vk, '1'); sb.rpc('increment_views', { p_type: type, p_id: id }); } } catch { } }
+    else { const { data, error } = await sb.from(T.publicTable).select('*').eq('id', id).single(); if (error) throw error; it = { ...data, type }; try { const vk = 'mubashir:v:' + id; if (!sessionStorage.getItem(vk)) { sessionStorage.setItem(vk, '1'); sb.rpc('increment_views', { p_type: type, p_id: id }); } } catch { } }
   } catch { it = null; }
   if (!it) { root.innerHTML = `<div class="page"><div class="wrap">${empty('الإعلان غير موجود', 'ربما تم حذفه أو بيعه.', `<a class="btn btn-p" href="index.html#/${type === 'car' ? 'cars' : 'real-estate'}">العودة للتصفح</a>`)}</div></div>`; return; }
   S.cur = it;
