@@ -244,6 +244,9 @@ function errMsg(e) {
   if (/listing_not_available/i.test(m)) return 'هذا الإعلان غير متاح حالياً';
   if (/own_listing/i.test(m)) return 'هذا إعلانك';
   if (/maximum allowed size|too large|mime type/i.test(m)) return 'الصورة غير مقبولة: حجمها كبير أو نوعها غير مسموح';
+  if (/listing_rate_limit/i.test(m)) return 'وصلت لحد نشر الإعلانات المسموح، انتظر قليلاً ثم حاول مرة أخرى';
+  if (/invalid_listing_image/i.test(m)) return 'إحدى صور الإعلان غير صالحة، ارفع الصور من داخل الموقع';
+  if (/violates check constraint/i.test(m)) return 'بعض بيانات الإعلان خارج الحدود المسموحة، راجع الحقول وحاول مرة أخرى';
   if (/row-level security/i.test(m)) return 'ليست لديك صلاحية لهذه العملية';
   return m || 'حدث خطأ غير متوقع، حاول مرة أخرى';
 }
