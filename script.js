@@ -85,6 +85,52 @@ function normPhone(raw) {
 }
 const phoneTel = raw => normPhone(raw) || String(raw || '').trim();
 const phoneWa = raw => (normPhone(raw) || String(raw || '')).replace(/\D/g, '');
+const PHONE_COUNTRIES = [
+  ['249','السودان'],['966','السعودية'],['971','الإمارات'],['974','قطر'],['965','الكويت'],
+  ['973','البحرين'],['968','عُمان'],['20','مصر'],['218','ليبيا'],['251','إثيوبيا'],
+  ['211','جنوب السودان'],['235','تشاد'],['44','بريطانيا'],['1','أمريكا / كندا']
+];
+function splitPhone(raw) {
+  const full = normPhone(raw);
+  if (!full) return { code: '249', local: String(raw || '').replace(/^0/, '') };
+  const digits = full.slice(1);
+  const hit = [...PHONE_COUNTRIES].sort((a,b)=>b[0].length-a[0].length).find(([code])=>digits.startsWith(code));
+  return hit ? { code: hit[0], local: digits.slice(hit[0].length) } : { code: '249', local: digits };
+}
+function phoneFieldHTML(id, value = '', label = 'رقم الهاتف') {
+  const p = splitPhone(value);
+  return `<div class="f phone-field"><label for="${id}">${label}</label>
+    <div class="phone-row" dir="ltr">
+      <select class="in phone-code" id="${id}Code" aria-label="مفتاح الدولة">${PHONE_COUNTRIES.map(([code,name])=>`<option value="${code}" ${code===p.code?'selected':''}>+${code} ${name}</option>`).join('')}</select>
+      <input class="in phone-local" id="${id}" type="tel" inputmode="tel" required autocomplete="tel-national" dir="ltr" placeholder="912345678" value="${esc(p.local)}">
+    </div><small class="field-hint">اختر مفتاح الدولة ثم اكتب الرقم بدون الصفر الأول.</small></div>`;
+}
+function phoneValue(id) {
+  const raw = ($('#' + id)?.value || '').trim();
+  if (/^\+|^00/.test(raw.replace(/[\s\-().]/g,''))) return normPhone(raw);
+  const code = $('#' + id + 'Code')?.value || '249';
+  const local = raw.replace(/[^\d]/g,'').replace(/^0+/,'');
+  return local ? normPhone('+' + code + local) : null;
+}
+function passwordFieldHTML(id, label, { required = true, minlength = 8, autocomplete = 'new-password', placeholder = '••••••••' } = {}) {
+  return `<div class="f"><label for="${id}">${label}</label><div class="pw-wrap"><input class="in" id="${id}" type="password" ${required?'required':''} minlength="${minlength}" autocomplete="${autocomplete}" dir="ltr" placeholder="${placeholder}"><button type="button" class="pw-toggle" data-pw-toggle="${id}" aria-label="إظهار كلمة المرور" aria-pressed="false">${ico('eye')}</button></div></div>`;
+}
+function bindPasswordToggles(scope = document) {
+  $$('[data-pw-toggle]', scope).forEach(btn => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.onclick = () => {
+      const input = document.getElementById(btn.dataset.pwToggle);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.innerHTML = ico(show ? 'eyeoff' : 'eye');
+      btn.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
+      btn.setAttribute('aria-pressed', String(show));
+      input.focus({ preventScroll: true });
+    };
+  });
+}
 
 function toast(msg, bad) {
   const t = Object.assign(document.createElement('div'), { className: 'toast' + (bad ? ' bad' : ''), innerHTML: `${ico(bad ? 'info' : 'check')}<span>${esc(msg)}</span>` });
@@ -243,6 +289,9 @@ function errMsg(e) {
   if (/account_suspended/i.test(m)) return 'حسابك موقوف ولا يمكنك عرض بيانات التواصل';
   if (/listing_not_available/i.test(m)) return 'هذا الإعلان غير متاح حالياً';
   if (/own_listing/i.test(m)) return 'هذا إعلانك';
+  if (/admin_account_cannot_delete/i.test(m)) return 'لا يمكن طلب حذف حساب الإدارة من الموقع';
+  if (/deletion_request_not_found/i.test(m)) return 'لا يوجد طلب حذف قيد المعالجة';
+  if (/account_deletion_pending/i.test(m)) return 'حسابك قيد الحذف ولا يمكن استعماله حالياً';
   if (/maximum allowed size|too large|mime type/i.test(m)) return 'الصورة غير مقبولة: حجمها كبير أو نوعها غير مسموح';
   if (/listing_rate_limit/i.test(m)) return 'وصلت لحد نشر الإعلانات المسموح، انتظر قليلاً ثم حاول مرة أخرى';
   if (/invalid_listing_image/i.test(m)) return 'إحدى صور الإعلان غير صالحة، ارفع الصور من داخل الموقع';
@@ -552,15 +601,62 @@ function loadCmp() {
 }
 const saveCmp = () => { try { localStorage.setItem('mubashir:cmp', JSON.stringify(S.cmp)); } catch { } };
 
-async function fetchType(type) {
-  if (DEMO) return DEMO_ITEMS.filter(i => i.type === type);
-  const { data, error } = await sb.from(TYPES[type].publicTable).select('*').eq('status', 'available').eq('is_hidden', false).order('created_at', { ascending: false }).limit(300);
+const PUBLIC_COLS = {
+  real_estate: 'id,seller_id,title,description,price,currency,location,images,status,is_hidden,verified,views,rating_avg,rating_count,created_at,deal_type,property_type,area_sqm,bedrooms,bathrooms,floor_number',
+  car: 'id,seller_id,title,description,price,currency,location,images,status,is_hidden,verified,views,rating_avg,rating_count,created_at,brand,model,year,condition,fuel_type,transmission,mileage,color'
+};
+S.counts = S.counts || { real_estate: null, car: null };
+S.catalogLoaded = S.catalogLoaded || { real_estate: false, car: false };
+S.catalogPromise = S.catalogPromise || {};
+function mergeItems(type, rows) {
+  const map = new Map((S.items[type] || []).map(i => [String(i.id), i]));
+  (rows || []).forEach(r => map.set(String(r.id), { ...r, type }));
+  S.items[type] = [...map.values()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  return S.items[type];
+}
+async function fetchType(type, { limit = 300, rated = false } = {}) {
+  if (DEMO) return DEMO_ITEMS.filter(i => i.type === type).slice(0, limit);
+  let q = sb.from(TYPES[type].publicTable).select(PUBLIC_COLS[type]).eq('status', 'available').eq('is_hidden', false);
+  q = rated
+    ? q.order('rating_avg', { ascending: false, nullsFirst: false }).order('rating_count', { ascending: false }).order('created_at', { ascending: false })
+    : q.order('created_at', { ascending: false });
+  const { data, error } = await q.limit(limit);
   if (error) throw error;
   return data.map(r => ({ ...r, type }));
 }
+async function loadHomeType(type) {
+  if (DEMO) {
+    const items = await fetchType(type);
+    S.counts[type] = items.length;
+    S.catalogLoaded[type] = true;
+    return mergeItems(type, items);
+  }
+  const [latest, rated, counted] = await Promise.all([
+    fetchType(type, { limit: 20 }),
+    fetchType(type, { limit: 20, rated: true }),
+    sb.from(TYPES[type].publicTable).select('id', { count: 'exact', head: true }).eq('status', 'available').eq('is_hidden', false)
+  ]);
+  if (counted.error) throw counted.error;
+  S.counts[type] = counted.count || 0;
+  return mergeItems(type, [...latest, ...rated]);
+}
+async function ensureCatalog(type) {
+  if (S.catalogLoaded[type]) return S.items[type];
+  if (!S.catalogPromise[type]) {
+    S.catalogPromise[type] = fetchType(type, { limit: 300 })
+      .then(async rows => {
+        mergeItems(type, rows);
+        S.catalogLoaded[type] = true;
+        await loadAllRatingSummaries();
+        return S.items[type];
+      })
+      .finally(() => { delete S.catalogPromise[type]; });
+  }
+  return S.catalogPromise[type];
+}
 async function loadAll() {
-  const [a, b] = await Promise.all([fetchType('real_estate'), fetchType('car')]);
-  S.items = { real_estate: a, car: b };
+  S.items = { real_estate: [], car: [] };
+  await Promise.all([loadHomeType('real_estate'), loadHomeType('car')]);
   await loadAllRatingSummaries();
 }
 async function loadFavs() {
@@ -588,10 +684,10 @@ function chrome() {
       <button type="button" class="burger" id="burger" aria-label="القائمة" aria-expanded="false" aria-controls="nav">${ico('menu')}</button>
     </div></div></header>`;
   $('#bottom').innerHTML = `<footer class="foot"><div class="wrap"><a class="logo" href="index.html#/">${logo}مباشر</a>
-    <nav><a href="${BASE}#/real-estate">عقارات</a><a href="${BASE}#/cars">سيارات</a><a href="${BASE}#/add">أضف إعلانك</a></nav>
+    <nav><a href="${BASE}#/real-estate">عقارات</a><a href="${BASE}#/cars">سيارات</a><a href="${BASE}#/add">أضف إعلانك</a><a href="${BASE}#/privacy">الخصوصية</a></nav>
     <small>© ${new Date().getFullYear()} مباشر. المنصة تربط البائع بالمشتري، والاتفاق والدفع يتمان بينهما مباشرة.</small></div></footer>
-    <div class="modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="amT"><div class="mc">
-      <header><h2 id="amT"></h2><button class="x" id="amX" aria-label="إغلاق">${ico('x')}</button></header>
+    <div class="modal auth-modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="amT"><div class="mc auth-mc">
+      <header><div class="auth-brand">${logo}<div><h2 id="amT"></h2><p id="amSub">من البائع إلى المشتري، بدون وسيط</p></div></div><button class="x" id="amX" aria-label="إغلاق">${ico('x')}</button></header>
       <form id="authForm" novalidate></form><div class="sw" id="amSw"></div></div></div>
     <div id="cmpbar"></div>
     <div class="toasts" aria-live="polite"></div>
@@ -617,7 +713,7 @@ function loadTurnstile() {
   return new Promise(resolve => {
     const sc = document.createElement('script');
     sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    sc.async = true; sc.defer = true;
+    sc.async = true; sc.defer = true; sc.referrerPolicy = 'no-referrer';
     sc.onload = () => resolve(true); sc.onerror = () => resolve(false);
     document.head.append(sc);
   });
@@ -666,12 +762,14 @@ function openAuth(mode = 'login', cb) {
   authMode = mode; afterAuth = cb || null;
   const reg = mode === 'register', rst = mode === 'reset';
   $('#amT').textContent = reg ? 'إنشاء حساب' : rst ? 'استعادة كلمة المرور' : 'تسجيل الدخول';
+  const amSub = $('#amSub'); if (amSub) amSub.textContent = reg ? 'أنشئ حسابك وتواصل مع المالك مباشرة' : rst ? 'سنرسل لك رابطاً آمناً لتعيين كلمة مرور جديدة' : 'أهلاً بعودتك إلى مباشر';
   $('#authForm').innerHTML = `
+    ${rst ? '' : `<div class="social-auth"><button type="button" class="social-btn google" data-oauth="google">${googleMark}<span>المتابعة بـ Google</span></button><button type="button" class="social-btn facebook" data-oauth="facebook">${facebookMark}<span>المتابعة بـ Facebook</span></button></div><div class="auth-divider"><span>أو بالبريد الإلكتروني</span></div>`}
     ${reg ? `<div class="f"><label for="fn">الاسم الكامل</label><input class="in" id="fn" required autocomplete="name" placeholder="اسمك الكامل"></div>` : ''}
     <div class="f"><label for="em">البريد الإلكتروني</label><input class="in" id="em" type="email" required autocomplete="email" dir="ltr" placeholder="name@example.com"></div>
-    ${reg ? `<div class="f"><label for="ph">رقم الهاتف (يظهر للمشتري المسجّل فقط)</label><input class="in" id="ph" type="tel" required autocomplete="tel" dir="ltr" placeholder="0912345678 أو +249912345678"></div>` : ''}
-    ${rst ? '' : `<div class="f"><label for="pw">كلمة المرور</label><div class="pw-wrap"><input class="in" id="pw" type="password" required minlength="${reg ? 8 : 1}" autocomplete="${reg ? 'new' : 'current'}-password" dir="ltr" placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="إظهار كلمة المرور">${ico('eye')}</button></div></div>`}
-    ${rst ? '' : `<div class="social-auth"><button type="button" class="social-btn google" data-oauth="google">${googleMark}<span>المتابعة بـ Google</span></button><button type="button" class="social-btn facebook" data-oauth="facebook">${facebookMark}<span>المتابعة بـ Facebook</span></button></div><div class="auth-divider"><span>أو بالبريد الإلكتروني</span></div>`}
+    ${reg ? phoneFieldHTML('ph', '', 'رقم الهاتف — يظهر للمشتري المسجّل فقط') : ''}
+    ${rst ? '' : passwordFieldHTML('pw', 'كلمة المرور', { minlength: reg ? 8 : 1, autocomplete: reg ? 'new-password' : 'current-password' })}
+    ${reg ? passwordFieldHTML('pw2', 'تأكيد كلمة المرور') + '<small class="field-hint auth-pw-hint">اكتب كلمة المرور مرتين للتأكد منها، 8 أحرف على الأقل.</small>' : ''}
     ${TURNSTILE_SITE_KEY ? '<div id="turnstileBox" class="turnstile-box"></div>' : ''}
     <div class="err" id="amErr" role="alert"></div>
     <button class="btn btn-p btn-w" type="submit">${reg ? 'إنشاء الحساب' : rst ? 'أرسل رابط الاستعادة' : 'دخول'}</button>
@@ -679,8 +777,7 @@ function openAuth(mode = 'login', cb) {
   $('#amSw').innerHTML = reg ? `عندك حساب؟ <button id="sw">سجّل دخولك</button>` : `ليس لديك حساب؟ <button id="sw">أنشئ حساباً</button>`;
   $('#sw').onclick = () => openAuth(reg ? 'login' : 'register', afterAuth);
   if ($('#forgot')) $('#forgot').onclick = () => openAuth('reset');
-  const pwToggle = $('#pwToggle');
-  if (pwToggle) pwToggle.onclick = () => { const pw = $('#pw'), show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; pwToggle.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'); pw.focus(); };
+  bindPasswordToggles($('#authForm'));
   $$('[data-oauth]').forEach(b => b.onclick = () => oauthLogin(b.dataset.oauth));
   renderTurnstile();
   $('#authModal').classList.add('open'); setTimeout(() => $('#authForm input')?.focus(), 50);
@@ -698,7 +795,8 @@ document.addEventListener('submit', async e => {
       const { error } = await sb.auth.signInWithPassword({ email: v('em'), password: v('pw'), options: captchaOptions() }); if (error) throw error;
       closeAuth(); toast('أهلاً بعودتك'); if (afterAuth) afterAuth();
     } else if (authMode === 'register') {
-      const phone = normPhone(v('ph')); if (!phone) throw new Error('رقم الهاتف غير صالح، اكتبه مثل 0912345678 أو +249912345678 (من خارج السودان ابدأ بـ + ورمز الدولة)');
+      if (v('pw') !== v('pw2')) throw new Error('كلمتا المرور غير متطابقتين، اكتبهما بنفس الشكل في الخانتين');
+      const phone = phoneValue('ph'); if (!phone) throw new Error('رقم الهاتف غير صالح، اختر مفتاح الدولة واكتب الرقم بدون الصفر الأول');
       const { data, error } = await sb.auth.signUp({ email: v('em'), password: v('pw'), options: { data: { full_name: v('fn'), phone }, ...captchaOptions() } }); if (error) throw error;
       closeAuth();
       if (!data.session) toast('أرسلنا رسالة تفعيل إلى بريدك، فعّل الحساب ثم سجّل دخولك');
@@ -769,23 +867,32 @@ function extraSpecs(it) {
   return `<div class="extra-specs"><div>${html}</div></div>`;
 }
 
+let placeholderSeq = 0;
 function placeholderHTML(type, compact = false) {
   const car = type === 'car';
+  const uidPh = ++placeholderSeq;
   const scene = car
-    ? `<circle cx="252" cy="42" r="22" fill="#FF9A5C" opacity=".9"/>
-       <path d="M0 150h320v30H0z" fill="#043F3A" opacity=".18"/>
-       <path d="M48 132c12-28 34-42 70-46l24-24c7-7 17-10 30-10h54c16 0 28 6 39 18l18 20c25 4 40 16 45 42" fill="none" stroke="#FFF8EC" stroke-width="9" stroke-linecap="round"/>
-       <path d="M58 134h244" stroke="#F06423" stroke-width="8" stroke-linecap="round"/>
-       <circle cx="105" cy="140" r="18" fill="#032F2B" stroke="#FFF8EC" stroke-width="7"/>
-       <circle cx="248" cy="140" r="18" fill="#032F2B" stroke="#FFF8EC" stroke-width="7"/>
-       <path d="M150 84l-18 34h58l-8-34zM202 84l8 34h48l-28-34z" fill="#BFE3D8" opacity=".9"/>`
-    : `<circle cx="258" cy="40" r="21" fill="#FF9A5C" opacity=".9"/>
-       <path d="M42 154V76h54v78M104 154V48h68v106M180 154V88h52v66M238 154v-44h42v44" fill="#FFF8EC" opacity=".92"/>
-       <path d="M42 154h238" stroke="#F06423" stroke-width="8" stroke-linecap="round"/>
-       <g fill="#075E54"><rect x="56" y="90" width="12" height="12" rx="2"/><rect x="76" y="90" width="12" height="12" rx="2"/><rect x="56" y="112" width="12" height="12" rx="2"/><rect x="120" y="66" width="14" height="14" rx="2"/><rect x="144" y="66" width="14" height="14" rx="2"/><rect x="120" y="92" width="14" height="14" rx="2"/><rect x="144" y="92" width="14" height="14" rx="2"/><rect x="196" y="104" width="12" height="12" rx="2"/><rect x="214" y="104" width="12" height="12" rx="2"/></g>
-       <path d="M128 154v-28h20v28" fill="#F06423"/>`;
+    ? `<defs><linearGradient id="phCarBody-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF8EC"/><stop offset=".55" stop-color="#DCEFE8"/><stop offset="1" stop-color="#9CC9BC"/></linearGradient><linearGradient id="phCarGlass-${uidPh}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#BFE3D8"/><stop offset="1" stop-color="#5FA79A"/></linearGradient></defs>
+       <circle cx="258" cy="38" r="24" fill="#FF9A5C" opacity=".92"/><circle cx="258" cy="38" r="38" fill="#FF9A5C" opacity=".14"/>
+       <path d="M18 148c46-12 92-18 142-18s96 6 142 18" fill="none" stroke="#FFF8EC" stroke-width="3" opacity=".28" stroke-linecap="round"/>
+       <path d="M42 126c4-20 18-31 42-36l28-27c10-10 24-15 42-15h34c20 0 36 7 50 21l25 24c24 5 37 16 40 33 1 8-5 13-15 13H57c-10 0-17-5-15-13Z" fill="url(#phCarBody-${uidPh})"/>
+       <path d="M96 91l25-25c8-8 19-12 33-12h8v37H96Zm78-37h14c15 0 28 6 39 17l20 20h-73V54Z" fill="url(#phCarGlass-${uidPh})" opacity=".95"/>
+       <path d="M48 119h248" stroke="#F06423" stroke-width="7" stroke-linecap="round"/>
+       <circle cx="96" cy="137" r="19" fill="#032F2B"/><circle cx="96" cy="137" r="8" fill="#FFF8EC"/><circle cx="96" cy="137" r="3.5" fill="#F06423"/>
+       <circle cx="248" cy="137" r="19" fill="#032F2B"/><circle cx="248" cy="137" r="8" fill="#FFF8EC"/><circle cx="248" cy="137" r="3.5" fill="#F06423"/>
+       <path d="M286 108h13M45 108H34" stroke="#FFD9A8" stroke-width="7" stroke-linecap="round"/>`
+    : `<defs><linearGradient id="phHomeA-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFF8EC"/><stop offset="1" stop-color="#DCEFE8"/></linearGradient><linearGradient id="phHomeB-${uidPh}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#BFE3D8"/><stop offset="1" stop-color="#7FB8AD"/></linearGradient></defs>
+       <circle cx="266" cy="36" r="23" fill="#FF9A5C" opacity=".92"/><circle cx="266" cy="36" r="37" fill="#FF9A5C" opacity=".14"/>
+       <path d="M28 154h264" stroke="#F06423" stroke-width="7" stroke-linecap="round"/>
+       <path d="M48 154V84c0-8 6-14 14-14h34c8 0 14 6 14 14v70Z" fill="url(#phHomeB-${uidPh})"/>
+       <path d="M118 154V52c0-10 8-18 18-18h42c10 0 18 8 18 18v102Z" fill="url(#phHomeA-${uidPh})"/>
+       <path d="M204 154V94c0-8 6-14 14-14h34c8 0 14 6 14 14v60Z" fill="#0A7A6B"/>
+       <g fill="#075E54" opacity=".88"><rect x="63" y="88" width="13" height="13" rx="3"/><rect x="84" y="88" width="13" height="13" rx="3"/><rect x="63" y="112" width="13" height="13" rx="3"/><rect x="84" y="112" width="13" height="13" rx="3"/><rect x="136" y="56" width="15" height="15" rx="3"/><rect x="162" y="56" width="15" height="15" rx="3"/><rect x="136" y="84" width="15" height="15" rx="3"/><rect x="162" y="84" width="15" height="15" rx="3"/></g>
+       <g fill="#FFF8EC" opacity=".9"><rect x="219" y="100" width="13" height="13" rx="3"/><rect x="240" y="100" width="13" height="13" rx="3"/><rect x="219" y="123" width="13" height="13" rx="3"/><rect x="240" y="123" width="13" height="13" rx="3"/></g>
+       <path d="M148 154v-30c0-6 5-11 11-11s11 5 11 11v30Z" fill="#F06423"/>
+       <path d="M38 132c18-8 34-10 50-5M232 132c16-6 32-5 48 2" fill="none" stroke="#FFF8EC" stroke-width="4" opacity=".35" stroke-linecap="round"/>`;
   return `<span class="media-placeholder ${car ? 'is-car' : 'is-home'} ${compact ? 'is-compact' : ''}" role="img" aria-label="${car ? 'سيارة بدون صورة' : 'عقار بدون صورة'}">
-    <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="phg-${car ? 'car' : 'home'}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A7A6B"/><stop offset=".62" stop-color="#075E54"/><stop offset="1" stop-color="#032F2B"/></linearGradient></defs><rect width="320" height="180" fill="url(#phg-${car ? 'car' : 'home'})"/><circle cx="28" cy="24" r="54" fill="#FFF8EC" opacity=".08"/><circle cx="304" cy="164" r="72" fill="#F06423" opacity=".16"/>${scene}</svg>
+    <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs><linearGradient id="phg-${car ? 'car' : 'home'}-${uidPh}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A7A6B"/><stop offset=".62" stop-color="#075E54"/><stop offset="1" stop-color="#032F2B"/></linearGradient></defs><rect width="320" height="180" fill="url(#phg-${car ? 'car' : 'home'}-${uidPh})"/><circle cx="24" cy="18" r="58" fill="#FFF8EC" opacity=".08"/><circle cx="308" cy="168" r="76" fill="#F06423" opacity=".15"/><path d="M0 158c58-20 112-28 168-22 58 6 104 2 152-16v60H0Z" fill="#032F2B" opacity=".22"/>${scene}</svg>
     ${compact ? '' : `<span class="ph-brand"><b>مباشر</b><small>${car ? 'صورة السيارة قريباً' : 'صورة العقار قريباً'}</small></span>`}
   </span>`;
 }
@@ -876,7 +983,7 @@ function card(it) {
   if (lay === 'list') {
     return `<a class="card reveal card--list" data-type="${it.type}" data-id="${esc(it.id)}" href="detail.html?type=${it.type}&id=${encodeURIComponent(it.id)}">
       <div class="thumb">${mediaHTML(it)}
-        <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>
+        <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>${seal}
         ${dots}</div>
       <div class="cb cb--list">
         <div class="list-top">
@@ -889,7 +996,7 @@ function card(it) {
         </div>
         <div class="list-bottom">
           <div class="price">${price(it)}</div>
-          <div class="list-meta">${seal}${rateBlock}</div>
+          <div class="list-meta">${rateBlock}</div>
         </div>
       </div></a>`;
   }
@@ -1127,7 +1234,7 @@ function expandHTML(it) {
     </div>
     ${imgs.length > 1 ? `<div class="expand-thumbs" data-thumbs>${imgs.map((u, i) => `<button type="button" class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
     <div class="expand-info">
-      <div class="expand-price-row"><div class="big">${price(it)}</div>${sealHTML(it)}</div>
+      <div class="expand-price-row"><div class="big">${price(it)}</div></div>
       <h3>${esc(it.title)}</h3>
       <div class="loc">${ico('pin')}${esc(it.location)}</div>
       <div class="specs">${specHTML(it)}</div>
@@ -1383,9 +1490,33 @@ function bindLayoutControls() {
   $$('[data-layout-choice]').forEach(b => b.onclick = () => setLayout(b.dataset.layoutChoice));
 }
 
+function initHomeGlow() {
+  const sec = $('[data-glow-section]');
+  if (!sec || sec.dataset.glowBound) return;
+  sec.dataset.glowBound = '1';
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let raf = null;
+  sec.addEventListener('pointermove', e => {
+    if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+    const r = sec.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / Math.max(1, r.width)) * 100;
+    const y = ((e.clientY - r.top) / Math.max(1, r.height)) * 100;
+    if (raf) cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      sec.style.setProperty('--mx', x.toFixed(1) + '%');
+      sec.style.setProperty('--my', y.toFixed(1) + '%');
+    });
+  }, { passive: true });
+  sec.addEventListener('pointerleave', () => {
+    sec.style.setProperty('--mx', '18%');
+    sec.style.setProperty('--my', '8%');
+  });
+}
+
 // ===== العروض (index.html) =====
 function viewHome() {
   const re = S.items.real_estate, ca = S.items.car;
+  const reCount = S.counts.real_estate ?? re.length, caCount = S.counts.car ?? ca.length;
   // ===== [جديد] 3 طرق عرض: grid (كبير/شبكة) - medium (متوسط) - list (شرائط) =====
   const NEXT = { grid: 'medium', medium: 'list', list: 'grid' };
   const LABEL = { grid: 'شبكة كبيرة', medium: 'عرض متوسط', list: 'عرض شرائط' };
@@ -1399,11 +1530,11 @@ function viewHome() {
     <form class="sbox" id="heroForm"><label class="sr" for="hq">ابحث</label><input id="hq" placeholder="ابحث بالعنوان أو المدينة…"><button class="btn btn-h" type="submit">${ico('search')}بحث</button></form>
   </div>
   <div class="hero-side">
-    <div class="pair"><span class="n">${re.length}</span><div><b>عقار معروض</b><small>شقق وفلل وأراضٍ ومحلات</small></div></div>
+    <div class="pair"><span class="n">${reCount}</span><div><b>عقار معروض</b><small>شقق وفلل وأراضٍ ومحلات</small></div></div>
     <div class="line"><b></b><i></i><b></b></div>
-    <div class="pair"><span class="n">${ca.length}</span><div><b>سيارة معروضة</b><small>جديدة ومستعملة</small></div></div>
+    <div class="pair"><span class="n">${caCount}</span><div><b>سيارة معروضة</b><small>جديدة ومستعملة</small></div></div>
   </div></div></section>
-  <section class="sec home-sec"><div class="wrap"><div class="sh"><div><h2 data-home-title="real_estate">${S.homeMode.real_estate === 'rated' ? 'العقارات الأعلى تقييماً' : 'أحدث العقارات'}</h2></div><div class="sh-actions">
+  <section class="sec home-sec home-sec--realestate" data-glow-section><div class="wrap"><div class="sh"><div><h2 data-home-title="real_estate">${S.homeMode.real_estate === 'rated' ? 'العقارات الأعلى تقييماً' : 'أحدث العقارات'}</h2></div><div class="sh-actions">
       ${homeModeControlHTML('real_estate')}
       ${layoutControlHTML()}
       <a class="btn btn-o" href="#/real-estate">كل العقارات</a></div></div>
@@ -1423,6 +1554,7 @@ function viewHome() {
   $('#heroForm').onsubmit = e => { e.preventDefault(); S.q = $('#hq').value.trim(); location.hash = '#/' + seg; };
   bindLayoutControls();
   bindHomeModeControls();
+  initHomeGlow();
   // ربط التمرير السلس بشريطي العقارات والسيارات (افتراضياً)
   $$('[data-wheel]').forEach(el => {
     if (S.layout === 'list') { el.classList.add('vscroll'); bindWheelScroll(el, { axis: 'y' }); }
@@ -1467,8 +1599,17 @@ function applyFilters(type, v) {
   r.sort((a, b) => s === 'low' ? a.price - b.price : s === 'high' ? b.price - a.price : new Date(b.created_at) - new Date(a.created_at));
   return r;
 }
-function viewBrowse(type) {
+async function viewBrowse(type) {
   const T = TYPES[type];
+  if (!S.catalogLoaded[type]) {
+    $('#view').innerHTML = `<div class="page"><div class="wrap"><h1>${T.label}</h1><div class="grid">${skeleton(4)}</div></div></div>`;
+    try { await ensureCatalog(type); } catch (x) {
+      $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('تعذّر تحميل الإعلانات', errMsg(x), `<button type="button" class="btn btn-p" id="browseRetry">إعادة المحاولة</button>`)}</div></div>`;
+      if ($('#browseRetry')) $('#browseRetry').onclick = () => viewBrowse(type);
+      return;
+    }
+    if (!(location.hash || '').startsWith(type === 'car' ? '#/cars' : '#/real-estate')) return;
+  }
   $('#view').innerHTML = `<div class="page"><div class="wrap"><h1>${T.label}</h1><p class="sub">${type === 'car' ? 'سيارات جديدة ومستعملة من أصحابها مباشرة' : 'شقق وفلل وأراضٍ ومحلات للبيع والإيجار'}</p>
   <div class="browse"><form class="filters" id="ff"><h3>الفلترة <button type="button" class="btn btn-s" id="rs">مسح</button></h3>
     <div class="f"><label>بحث</label><input class="in" name="q" value="${esc(S.q)}" placeholder="عنوان، ماركة، مدينة…"></div>
@@ -1646,9 +1787,27 @@ const CUR_OPTS = () => Object.fromEntries(Object.entries(CUR).map(([k, v]) => [k
 async function viewAccount() {
   if (!S.user) return viewAdd();
   let tab = 'mine';
-  const tabs = () => `<div class="tabs"><button data-tab="mine" class="${tab === 'mine' ? 'on' : ''}">${ico('building')}إعلاناتي</button><button data-tab="favs" class="${tab === 'favs' ? 'on' : ''}">${ico('heart')}المفضلة</button><button data-tab="inbox" class="${tab === 'inbox' ? 'on' : ''}">${ico('msg')}الرسائل${S.unread ? ` <span class="bdg">${S.unread}</span>` : ''}</button><button data-tab="profile" class="${tab === 'profile' ? 'on' : ''}">${ico('user')}الملف الشخصي</button></div>`;
+  const displayName = S.user.user_metadata?.full_name || S.user.user_metadata?.name || S.user.email || 'مستخدم مباشر';
+  const initials = String(displayName).trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('') || 'م';
+  const tabs = () => `<nav class="tabs account-tabs" aria-label="أقسام حسابي">
+    <button type="button" data-tab="mine" class="${tab === 'mine' ? 'on' : ''}">${ico('building')}<span>إعلاناتي</span></button>
+    <button type="button" data-tab="favs" class="${tab === 'favs' ? 'on' : ''}">${ico('heart')}<span>المفضلة</span><b>${S.favs.size}</b></button>
+    <button type="button" data-tab="inbox" class="${tab === 'inbox' ? 'on' : ''}">${ico('msg')}<span>الرسائل</span>${S.unread ? `<b class="bdg">${S.unread}</b>` : ''}</button>
+    <button type="button" data-tab="profile" class="${tab === 'profile' ? 'on' : ''}">${ico('user')}<span>الملف الشخصي</span></button>
+  </nav>`;
   const draw = async () => {
-    $('#view').innerHTML = `<div class="page"><div class="wrap"><h1>حسابي</h1><p class="sub">${esc(S.user.user_metadata?.full_name || S.user.user_metadata?.name || S.user.email)}</p>${tabs()}<div id="tb">${skeleton(1)}</div></div></div>`;
+    $('#view').innerHTML = `<div class="page account-page"><div class="wrap">
+      <section class="account-hero">
+        <div class="account-person"><span class="account-avatar" aria-hidden="true">${esc(initials)}</span>
+          <div><small>حسابي في مباشر</small><h1>${esc(displayName)}</h1><p dir="ltr">${esc(S.user.email || '')}</p></div>
+        </div>
+        <div class="account-hero-actions">
+          ${S.admin ? '<span class="account-chip">إدارة</span>' : ''}${S.suspended ? '<span class="account-chip bad">الحساب موقوف</span>' : '<span class="account-chip ok">الحساب نشط</span>'}
+          <a class="btn btn-h" href="#/add">${ico('plus')}أضف إعلانك</a>
+        </div>
+      </section>
+      <div class="account-shell">${tabs()}<main class="account-main" id="tb">${skeleton(1)}</main></div>
+    </div></div>`;
     $$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
     const tb = $('#tb');
     try {
@@ -1657,13 +1816,22 @@ async function viewAccount() {
         if (mine.error) throw mine.error;
         const all = mine.data || [];
         await loadAdminRatings(all);
-        tb.innerHTML = all.length ? all.map(it => `<div class="li">${it.images?.[0] ? `<img src="${esc(it.images[0])}" alt="">` : `<div class="ph"></div>`}
-          <div class="t"><b>${esc(it.title)}</b><small>${price(it)} · ${TYPES[it.type].one} · ${ico('eye')} ${it.views} مشاهدة · ${it.is_hidden ? 'مخفي من الإدارة' : it.status === 'available' ? 'منشور' : 'مغلق'}</small>${verBadge(it)}</div>
-          <div class="li-rate">${ratingMiniHTML(it.type, it.id)}</div>
-          <a class="btn btn-o btn-s" href="detail.html?type=${it.type}&id=${it.id}">عرض</a>
-          <a class="btn btn-o btn-s" href="#/edit/${it.type}/${it.id}">تعديل</a>
-          <button class="btn btn-o btn-s" data-st="${it.type}:${it.id}:${it.status === 'available' ? (it.type === 'car' || it.deal_type === 'sale' ? 'sold' : 'rented') : 'available'}">${it.status === 'available' ? 'تم البيع / الإيجار' : 'إعادة النشر'}</button>
-          <button class="btn btn-d btn-s" data-del="${it.type}:${it.id}" aria-label="حذف">${ico('trash')}</button></div>`).join('') : empty('لم تنشر إعلانات بعد', 'أضف أول إعلان لك الآن.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`);
+        const published = all.filter(i=>i.status==='available'&&!i.is_hidden).length;
+        const verified = all.filter(i=>i.verified).length;
+        const views = all.reduce((n,i)=>n+(Number(i.views)||0),0);
+        tb.innerHTML = `<div class="account-stats">
+            <div><b>${all.length}</b><span>كل الإعلانات</span></div><div><b>${published}</b><span>منشور الآن</span></div>
+            <div><b>${verified}</b><span>موثّق</span></div><div><b>${fmt(views)}</b><span>مشاهدة</span></div>
+          </div>` + (all.length ? `<div class="account-list">${all.map(it => `<article class="li account-li">
+            <a class="account-li-media" href="detail.html?type=${it.type}&id=${it.id}">${it.images?.[0] ? `<img src="${esc(it.images[0])}" alt="">` : placeholderHTML(it.type,true)}${sealHTML(it)}</a>
+            <div class="t"><b>${esc(it.title)}</b><small>${price(it)} · ${TYPES[it.type].one} · ${ico('eye')} ${it.views} مشاهدة · ${it.is_hidden ? 'مخفي من الإدارة' : it.status === 'available' ? 'منشور' : 'مغلق'}</small>${verBadge(it)}</div>
+            <div class="li-rate">${ratingMiniHTML(it.type, it.id)}</div>
+            <div class="account-li-actions">
+              <a class="btn btn-o btn-s" href="detail.html?type=${it.type}&id=${it.id}">عرض</a>
+              <a class="btn btn-o btn-s" href="#/edit/${it.type}/${it.id}">تعديل</a>
+              <button type="button" class="btn btn-o btn-s" data-st="${it.type}:${it.id}:${it.status === 'available' ? (it.type === 'car' || it.deal_type === 'sale' ? 'sold' : 'rented') : 'available'}">${it.status === 'available' ? 'تم البيع / الإيجار' : 'إعادة النشر'}</button>
+              <button type="button" class="btn btn-d btn-s" data-del="${it.type}:${it.id}" aria-label="حذف الإعلان">${ico('trash')}</button>
+            </div></article>`).join('')}</div>` : empty('لم تنشر إعلانات بعد', 'أضف أول إعلان لك الآن.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`));
         $$('[data-st]').forEach(b => b.onclick = async () => { const [t, id, s] = b.dataset.st.split(':'); const { error } = await sb.from(TYPES[t].table).update({ status: s }).eq('id', id); error ? toast(errMsg(error), true) : (toast('تم التحديث'), draw()); });
         $$('[data-del]').forEach(b => b.onclick = async () => {
           if (!confirm('حذف هذا الإعلان نهائياً؟')) return;
@@ -1674,36 +1842,207 @@ async function viewAccount() {
           removeImages(old && old.images); toast('تم الحذف'); draw();
         });
       } else if (tab === 'favs') {
+        if (!DEMO) {
+          const missing = { real_estate: [], car: [] };
+          [...S.favs].forEach(k => {
+            const [t, id] = k.split(':');
+            if (missing[t] && !(S.items[t] || []).some(i => String(i.id) === id)) missing[t].push(id);
+          });
+          await Promise.all(Object.entries(missing).filter(([, ids]) => ids.length).map(async ([t, ids]) => {
+            const { data, error } = await sb.from(TYPES[t].publicTable).select(PUBLIC_COLS[t])
+              .eq('status', 'available').eq('is_hidden', false).in('id', ids);
+            if (error) throw error;
+            mergeItems(t, data || []);
+          }));
+          await loadAllRatingSummaries();
+        }
         const all = [...S.favs].map(k => { const [t, id] = k.split(':'); return (S.items[t] || []).find(i => String(i.id) === id); }).filter(Boolean);
-        tb.innerHTML = `<div class="grid">${all.map(card).join('') || empty('لا توجد عناصر في المفضلة', 'اضغط على القلب في أي إعلان لحفظه هنا.')}</div>`;
+        tb.innerHTML = `<div class="account-section-head"><div><h2>المفضلة</h2><p>${all.length} إعلان محفوظ عندك</p></div></div>
+          <div class="grid account-favs ${S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : ''}">${all.map(card).join('') || empty('لا توجد عناصر في المفضلة', 'اضغط على القلب في أي إعلان لحفظه هنا.')}</div>`;
         reveal(tb);
       } else if (tab === 'profile') {
         const { data: pr } = await sb.from('profiles').select('full_name,phone').eq('id', S.user.id).single();
-        tb.innerHTML = `<form class="box" id="pf" style="margin-bottom:16px"><div class="fg"><div class="f"><label for="pn">الاسم الكامل</label><input class="in" id="pn" required value="${esc(pr?.full_name)}"></div><div class="f"><label for="pp">رقم الهاتف</label><input class="in" id="pp" dir="ltr" required value="${esc(pr?.phone)}"></div><div class="f full"><label>البريد الإلكتروني</label><input class="in" dir="ltr" value="${esc(S.user.email)}" disabled></div><button class="btn btn-p full" type="submit">حفظ البيانات</button></div></form>
-          <form class="box" id="pwf"><div class="fg"><div class="f"><label for="cp">كلمة المرور الحالية</label><input class="in" id="cp" type="password" dir="ltr" autocomplete="current-password" placeholder="لو دخلت بـ Google/Facebook خليها فاضية"></div><div class="f"><label for="np">كلمة مرور جديدة</label><input class="in" id="np" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><div class="f" style="align-self:end"><button class="btn btn-o" type="submit">تغيير كلمة المرور</button></div></div></form>`;
-        $('#pf').onsubmit = async e => { e.preventDefault(); const full_name = $('#pn').value.trim(), phone = normPhone($('#pp').value); if (!phone) return toast('رقم الهاتف غير صالح، اكتبه مثل 0912345678 أو +249912345678', true); const { error } = await sb.from('profiles').update({ full_name, phone }).eq('id', S.user.id); if (error) return toast(errMsg(error), true); await sb.auth.updateUser({ data: { full_name, phone } }); $('#pp').value = phone; toast('تم حفظ بياناتك'); };
-        $('#pwf').onsubmit = async e => { e.preventDefault(); const cp = $('#cp').value; const payload = { password: $('#np').value }; if (cp) payload.current_password = cp; const { error } = await sb.auth.updateUser(payload); if (error) return toast(/current_password|current password/i.test(error.message || '') ? 'اكتب كلمة المرور الحالية الصحيحة' : /reauthentication/i.test(error.message || '') ? 'سجّل خروج ودخول تاني، وبعدها غيّر كلمة المرور' : errMsg(error), true); $('#cp').value = ''; $('#np').value = ''; toast('تم تغيير كلمة المرور'); };
+        tb.innerHTML = `<div class="account-section-head"><div><h2>الملف الشخصي</h2><p>بياناتك التي تظهر عند التواصل، وإعدادات أمان حسابك.</p></div></div>
+        <div class="profile-grid">
+          <form class="box profile-card" id="pf"><h3>${ico('user')}بياناتي</h3><div class="fg">
+            <div class="f full"><label for="pn">الاسم الكامل</label><input class="in" id="pn" required autocomplete="name" value="${esc(pr?.full_name)}"></div>
+            <div class="full">${phoneFieldHTML('pp', pr?.phone || '', 'رقم الهاتف')}</div>
+            <div class="f full"><label for="pe">البريد الإلكتروني</label><input class="in" id="pe" dir="ltr" value="${esc(S.user.email)}" disabled></div>
+            <button class="btn btn-p full" type="submit">حفظ البيانات</button></div></form>
+          <form class="box profile-card" id="pwf"><h3>${ico('shield')}كلمة المرور</h3><div class="fg">
+            <div class="full">${passwordFieldHTML('cp','كلمة المرور الحالية',{required:false,minlength:1,autocomplete:'current-password',placeholder:'لو دخلت بـ Google/Facebook خليها فاضية'})}</div>
+            <div class="full">${passwordFieldHTML('np','كلمة مرور جديدة')}</div>
+            <div class="full">${passwordFieldHTML('np2','تأكيد كلمة المرور الجديدة')}</div>
+            <button class="btn btn-o full" type="submit">تغيير كلمة المرور</button></div></form>
+        </div>`;
+        bindPasswordToggles(tb);
+        $('#pf').onsubmit = async e => {
+          e.preventDefault();
+          const full_name = $('#pn').value.trim(), phone = phoneValue('pp');
+          if (!phone) return toast('رقم الهاتف غير صالح، اختر مفتاح الدولة واكتب الرقم بدون الصفر الأول', true);
+          const { error } = await sb.from('profiles').update({ full_name, phone }).eq('id', S.user.id);
+          if (error) return toast(errMsg(error), true);
+          await sb.auth.updateUser({ data: { full_name, phone } });
+          const split = splitPhone(phone); $('#pp').value = split.local; $('#ppCode').value = split.code;
+          toast('تم حفظ بياناتك');
+        };
+        $('#pwf').onsubmit = async e => {
+          e.preventDefault();
+          if ($('#np').value !== $('#np2').value) return toast('كلمتا المرور الجديدتان غير متطابقتين', true);
+          const cp = $('#cp').value;
+          const payload = { password: $('#np').value };
+          if (cp) payload.current_password = cp;
+          const { error } = await sb.auth.updateUser(payload);
+          if (error) return toast(/current_password|current password/i.test(error.message || '') ? 'اكتب كلمة المرور الحالية الصحيحة' : /reauthentication/i.test(error.message || '') ? 'سجّل خروج ودخول تاني، وبعدها غيّر كلمة المرور' : errMsg(error), true);
+          $('#cp').value = ''; $('#np').value = ''; $('#np2').value = '';
+          toast('تم تغيير كلمة المرور');
+        };
+        const privacyBox = document.createElement('section');
+        privacyBox.className = 'box danger-zone profile-privacy';
+        privacyBox.innerHTML = '<h2>الخصوصية وحذف الحساب</h2><p>راجع <a href="#/privacy">سياسة الخصوصية</a>. طلب الحذف يخفي إعلاناتك ويوقف الحساب فوراً، ثم تراجع الإدارة الطلب وتكمل حذف حساب الدخول والبيانات الشخصية. قد تبقى سجلات محدودة للبلاغات والتدقيق والنسخ الاحتياطية لفترة حماية ثم تُحذف أو تُجهّل.</p><div id="deletionState">جارٍ فحص حالة طلب الحذف…</div>';
+        tb.append(privacyBox);
+        const deletionState = $('#deletionState', privacyBox);
+        try {
+          const req = await sb.rpc('my_account_deletion_request');
+          if (req.error) throw req.error;
+          const pending = req.data && req.data.status === 'pending' ? req.data : null;
+          if (pending) {
+            deletionState.innerHTML = `<p class="warn"><b>طلب حذف حسابك قيد المعالجة منذ ${esc(when(pending.requested_at))}.</b> إعلاناتك مخفية والحساب موقوف إلى أن يكتمل الحذف أو تلغي الطلب.</p><button type="button" class="btn btn-o" id="cancelDeletion">إلغاء طلب الحذف واستعادة الحساب</button>`;
+            $('#cancelDeletion').onclick = async () => {
+              if (!confirm('إلغاء طلب الحذف واستعادة الحساب وإعلاناتك التي أُخفيت بسبب الطلب؟')) return;
+              const r = await sb.rpc('cancel_account_deletion');
+              if (r.error) return toast(errMsg(r.error), true);
+              S.suspended = false; chrome(); toast('تم إلغاء طلب الحذف واستعادة الحساب'); draw();
+            };
+          } else {
+            deletionState.innerHTML = `<form id="deletionForm"><div class="fg"><div class="f"><label for="deletionReason">سبب الحذف (اختياري)</label><input class="in" id="deletionReason" maxlength="500" placeholder="يمكنك تركه فارغاً"></div><div class="f"><label for="deletionConfirm">للتأكيد اكتب: حذف حسابي</label><input class="in" id="deletionConfirm" required autocomplete="off"></div><button class="btn btn-d full" type="submit">طلب حذف الحساب نهائياً</button></div></form>`;
+            $('#deletionForm').onsubmit = async e => {
+              e.preventDefault();
+              if ($('#deletionConfirm').value.trim() !== 'حذف حسابي') return toast('اكتب «حذف حسابي» للتأكيد', true);
+              if (!confirm('سيُخفى حسابك وإعلاناتك فوراً وسيُسجّل خروجك. هل تريد المتابعة؟')) return;
+              const r = await sb.rpc('request_account_deletion', { p_reason: $('#deletionReason').value.trim() || null });
+              if (r.error) return toast(errMsg(r.error), true);
+              await sb.auth.signOut();
+              toast('تم استلام طلب حذف الحساب وإخفاء إعلاناتك');
+              location.hash = '#/';
+            };
+          }
+        } catch (x) {
+          deletionState.innerHTML = '<p>ميزة طلب الحذف غير مفعّلة بعد في قاعدة البيانات. شغّل SQL الإصلاح السابع أولاً ثم حدّث الصفحة.</p>';
+        }
       } else {
-        const [{ data }, senderProfiles] = await Promise.all([
-          sb.from('messages').select('*').eq('receiver_id', S.user.id).order('created_at', { ascending: false }),
+        const [{ data, error: msgError }, senderProfiles] = await Promise.all([
+          sb.from('messages').select('id,sender_id,receiver_id,item_type,item_id,subject,content,read,created_at')
+            .or(`receiver_id.eq.${S.user.id},sender_id.eq.${S.user.id}`)
+            .order('created_at', { ascending: false }).limit(200),
           sb.rpc('get_inbox_sender_profiles')
         ]);
+        if (msgError) throw msgError;
         const senderMap = new Map(((senderProfiles && senderProfiles.data) || []).map(p => [p.sender_id, p]));
-        const list = (data || []).map(m => ({ ...m, sender: senderMap.get(m.sender_id) || null }));
-        tb.innerHTML = list.map(m => `<div class="msg ${m.read ? '' : 'new'}"><header><b>${esc(m.sender?.full_name || 'مستخدم')} — ${esc(m.subject)}</b><small>${when(m.created_at)}</small></header><p>${esc(m.content)}</p>
-          ${m.sender?.phone ? `<div class="row" style="margin-top:10px"><a class="btn btn-o btn-s" href="tel:${esc(phoneTel(m.sender.phone))}">${ico('phone')}اتصال</a><a class="btn btn-o btn-s" target="_blank" rel="noopener" href="https://wa.me/${esc(phoneWa(m.sender.phone))}">${ico('chat')}واتساب</a></div>` : ''}
-          <form class="rp" data-r="${m.id}" style="display:grid;gap:8px;margin-top:10px"><label class="sr" for="r${m.id}">ردّك</label><textarea class="in" id="r${m.id}" required maxlength="2000" placeholder="اكتب ردّك…" style="min-height:70px"></textarea><button class="btn btn-h btn-s" style="justify-self:start" type="submit">${ico('msg')}إرسال الرد</button></form></div>`).join('') || empty('لا توجد رسائل', 'ستظهر هنا رسائل المشترين المهتمين بإعلاناتك.');
-        $$('.rp').forEach(f => f.onsubmit = async e => {
-          e.preventDefault(); if (S.suspended) return toast('حسابك موقوف ولا يمكنك إرسال الرسائل', true); const m = list.find(x => x.id === f.dataset.r), ta = $('textarea', f);
-          const { error } = await sb.from('messages').insert({ receiver_id: m.sender_id, item_type: m.item_type, item_id: m.item_id, subject: m.subject.startsWith('رد: ') ? m.subject : 'رد: ' + m.subject, content: ta.value.trim() });
-          if (error) return toast(errMsg(error), true); ta.value = ''; toast('تم إرسال ردّك');
+        const cleanSubject = s => String(s || 'رسالة بخصوص إعلان').replace(/^رد:\s*/, '');
+        const groups = new Map();
+        [...(data || [])].reverse().forEach(m => {
+          const otherId = m.sender_id === S.user.id ? m.receiver_id : m.sender_id;
+          const key = otherId + ':' + (m.item_type || '') + ':' + (m.item_id || cleanSubject(m.subject));
+          if (!groups.has(key)) groups.set(key, {
+            key, otherId, item_type: m.item_type, item_id: m.item_id,
+            subject: cleanSubject(m.subject), messages: [],
+            profile: senderMap.get(otherId) || null
+          });
+          groups.get(key).messages.push(m);
         });
-        const ids = list.filter(m => !m.read).map(m => m.id);
-        if (ids.length) { await sb.from('messages').update({ read: true }).in('id', ids); S.unread = 0; $$('.bdg').forEach(x => x.remove()); }
+        const conversations = [...groups.values()].sort((a,b) =>
+          new Date(b.messages[b.messages.length-1].created_at) - new Date(a.messages[a.messages.length-1].created_at));
+        if (!conversations.length) {
+          tb.innerHTML = `<div class="chat-empty">${empty('لا توجد رسائل بعد', 'عندما يراسلك مهتم بإعلانك، ستظهر المحادثة هنا بشكل مرتب.', '', 'msg')}</div>`;
+          return;
+        }
+        let activeKey = (conversations.find(c=>c.messages.some(m=>m.receiver_id===S.user.id&&!m.read)) || conversations[0]).key;
+        const timeOf = d => new Date(d).toLocaleTimeString('ar', { hour:'numeric', minute:'2-digit' });
+        const nameOf = c => c.profile?.full_name || 'مستخدم مباشر';
+        const avatarOf = c => String(nameOf(c)).trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('') || 'م';
+        const unreadOf = c => c.messages.filter(m=>m.receiver_id===S.user.id&&!m.read).length;
+        const bubble = m => {
+          const mine = m.sender_id === S.user.id;
+          return `<div class="chat-row ${mine?'mine':'theirs'}"><div class="chat-bubble">
+            <p>${esc(m.content)}</p><small>${esc(timeOf(m.created_at))}${mine ? ` <span class="chat-ticks" aria-label="${m.read?'تمت القراءة':'تم الإرسال'}">${m.read?'✓✓':'✓'}</span>` : ''}</small>
+          </div></div>`;
+        };
+        const renderChat = async () => {
+          const active = conversations.find(c=>c.key===activeKey) || conversations[0];
+          const unreadIds = active.messages.filter(m=>m.receiver_id===S.user.id&&!m.read).map(m=>m.id);
+          tb.innerHTML = `<div class="chat-shell" id="chatShell">
+            <aside class="chat-list" aria-label="المحادثات">
+              <header><div><h2>الرسائل</h2><p>${conversations.length} محادثة</p></div><span>${ico('msg')}</span></header>
+              <div class="chat-list-scroll">${conversations.map(c=>{
+                const last=c.messages[c.messages.length-1], unread=unreadOf(c);
+                return `<button type="button" class="chat-person ${c.key===active.key?'on':''}" data-chat="${esc(c.key)}">
+                  <span class="chat-avatar">${esc(avatarOf(c))}</span>
+                  <span class="chat-person-main"><b>${esc(nameOf(c))}</b><small>${last.sender_id===S.user.id?'أنت: ':''}${esc(last.content)}</small><em>${esc(c.subject)}</em></span>
+                  <span class="chat-person-meta"><time>${esc(timeOf(last.created_at))}</time>${unread?`<b>${unread}</b>`:''}</span>
+                </button>`;
+              }).join('')}</div>
+            </aside>
+            <section class="chat-thread" aria-label="المحادثة">
+              <header class="chat-head">
+                <button type="button" class="chat-back" id="chatBack" aria-label="العودة لقائمة المحادثات">${ico('chevR')}</button>
+                <span class="chat-avatar">${esc(avatarOf(active))}</span>
+                <div><b>${esc(nameOf(active))}</b><small>${esc(active.subject)}</small></div>
+                ${active.profile?.phone ? `<span class="chat-contact"><a href="tel:${esc(phoneTel(active.profile.phone))}" aria-label="اتصال">${ico('phone')}</a><a target="_blank" rel="noopener" href="https://wa.me/${esc(phoneWa(active.profile.phone))}" aria-label="واتساب">${ico('chat')}</a></span>` : ''}
+              </header>
+              <div class="chat-messages" id="chatMessages">
+                <div class="chat-day">${esc(when(active.messages[0].created_at))}</div>
+                ${active.messages.map(bubble).join('')}
+              </div>
+              <form class="chat-composer" id="chatComposer">
+                <label class="sr" for="chatText">اكتب رسالة</label>
+                <textarea id="chatText" required maxlength="2000" rows="1" placeholder="اكتب رسالة…"></textarea>
+                <button type="submit" aria-label="إرسال الرسالة">${ico('arrowL')}</button>
+              </form>
+            </section>
+          </div>`;
+          const shell=$('#chatShell'), messagesBox=$('#chatMessages');
+          messagesBox.scrollTop=messagesBox.scrollHeight;
+          $$('[data-chat]',tb).forEach(b=>b.onclick=()=>{activeKey=b.dataset.chat;renderChat().then(()=>$('#chatShell')?.classList.add('show-thread'));});
+          $('#chatBack').onclick=()=>shell.classList.remove('show-thread');
+          $('#chatComposer').onsubmit=async e=>{
+            e.preventDefault();
+            if (S.suspended) return toast('حسابك موقوف ولا يمكنك إرسال الرسائل', true);
+            const ta=$('#chatText'), content=ta.value.trim();
+            if(!content) return;
+            const btn=$('button[type=submit]',e.target); btn.disabled=true;
+            const { data: sent, error } = await sb.from('messages').insert({
+              receiver_id: active.otherId, item_type: active.item_type, item_id: active.item_id,
+              subject: 'رد: ' + active.subject, content
+            }).select('id,sender_id,receiver_id,item_type,item_id,subject,content,read,created_at').single();
+            btn.disabled=false;
+            if(error) return toast(errMsg(error),true);
+            active.messages.push(sent || {id:uid(),sender_id:S.user.id,receiver_id:active.otherId,content,read:false,created_at:new Date().toISOString()});
+            ta.value=''; toast('تم إرسال رسالتك'); renderChat().then(()=>$('#chatShell')?.classList.add('show-thread'));
+          };
+          if(unreadIds.length){
+            active.messages.forEach(m=>{if(unreadIds.includes(m.id))m.read=true;});
+            await sb.from('messages').update({read:true}).in('id',unreadIds);
+            S.unread=conversations.reduce((n,c)=>n+unreadOf(c),0);
+            const badge=$('[data-tab="inbox"] .bdg'); if(badge){badge.textContent=S.unread;badge.hidden=!S.unread;}
+          }
+        };
+        await renderChat();
       }
     } catch (x) { tb.innerHTML = empty('تعذّر التحميل', errMsg(x)); }
   };
   draw();
+}
+
+function viewPrivacy() {
+  $('#view').innerHTML = `<div class="page"><div class="wrap privacy-page"><h1>سياسة الخصوصية</h1>
+    <p class="sub">آخر تحديث: 20 ديسمبر 2026. هذه السياسة تشرح باختصار ما يجمعه مباشر ولماذا.</p>
+    <section class="box"><h2>البيانات التي نعالجها</h2><p>بيانات الحساب مثل الاسم والبريد ورقم الهاتف، والإعلانات والصور التي تنشرها، ومستندات الملكية التي ترفعها للتوثيق، والرسائل والمفضلة والتقييمات والبلاغات، وسجلات تقنية وأمنية مثل طلبات عرض رقم البائع وأحداث إدارة الحساب والإعلانات.</p>
+    <h2>كيف تُستخدم</h2><p>لتشغيل الحساب والإعلانات، وتمكين التواصل بين البائع والمشتري، ومراجعة التوثيق والبلاغات، ومنع الاحتيال والإساءة، وتحسين أمان المنصة وأدائها. لا نبيع بياناتك الشخصية.</p>
+    <h2>ما يظهر للآخرين</h2><p>الإعلان المنشور وصوره وسعره وموقعه ومواصفاته ظاهرة للزوار. رقم هاتف البائع لا يظهر إلا لمستخدم مسجل وفق حدود الحماية، ومستندات الملكية خاصة بصاحبها والإدارة ولا تُعرض علناً.</p>
+    <h2>مقدمو الخدمة</h2><p>نستخدم Supabase لقاعدة البيانات والدخول والتخزين، وGitHub Pages لاستضافة الموقع، وCloudflare Turnstile للحماية من الروبوتات. عند اختيار الدخول بـ Google أو Facebook تتم المعالجة أيضاً وفق سياسات تلك الجهات.</p>
+    <h2>الاحتفاظ والحذف</h2><p>نحتفظ بالبيانات ما دام الحساب أو الإعلان نشطاً، وبسجلات محدودة بعد ذلك عند الحاجة للأمان والبلاغات والتدقيق. من «حسابي ← الملف الشخصي» يمكنك طلب حذف الحساب؛ تُخفى الإعلانات ويُوقف الحساب فوراً، ثم تكمل الإدارة حذف حساب الدخول والبيانات الشخصية. قد تبقى نسخ احتياطية أو سجلات أمنية محدودة لفترة حماية ثم تُحذف أو تُجهّل.</p>
+    <h2>حقوقك</h2><p>يمكنك تعديل اسمك ورقم هاتفك وكلمة المرور من حسابك، وحذف إعلاناتك، وطلب حذف الحساب. إذا تعذّر عليك الدخول، تواصل مع إدارة مباشر عبر القناة التي تعرفها للمنصة واذكر بريد الحساب فقط؛ لا ترسل كلمة المرور أو رموز التحقق أبداً.</p></section></div></div>`;
 }
 
 // ===== الراوتر =====
@@ -1711,14 +2050,14 @@ function route() {
   if (!IS_HOME) return;
   const h = (location.hash || '#/').replace('#/', '').split('?')[0]; markNav(); scrollTo(0, 0);
   closeExpand(true);
-  const done = () => h === 'real-estate' ? viewBrowse('real_estate') : h === 'cars' ? viewBrowse('car') : h === 'add' ? viewAdd() : h.startsWith('edit/') ? viewAdd({ type: h.split('/')[1] === 'car' ? 'car' : 'real_estate', id: h.split('/')[2] }) : h === 'compare' ? viewCompare() : h === 'admin' ? viewAdmin() : h === 'account' ? viewAccount() : viewHome();
+  const done = () => h === 'real-estate' ? viewBrowse('real_estate') : h === 'cars' ? viewBrowse('car') : h === 'add' ? viewAdd() : h.startsWith('edit/') ? viewAdd({ type: h.split('/')[1] === 'car' ? 'car' : 'real_estate', id: h.split('/')[2] }) : h === 'compare' ? viewCompare() : h === 'admin' ? viewAdmin() : h === 'account' ? viewAccount() : h === 'privacy' ? viewPrivacy() : viewHome();
   done(); initUI(); reveal(); renderCmpBar();
 }
 
 // ===== [جديد] لوحة تحكم الإدارة =====
 const ST = { available: 'متاح', sold: 'تم البيع', rented: 'تم الإيجار' };
 const RST = { open: 'مفتوح', reviewed: 'تمت المراجعة', dismissed: 'لا مخالفة' };
-const A = { tab: 'overview', list: [], reps: [], users: [], umap: new Map(), lmap: new Map(), notes: new Map(), lcount: new Map(), rcount: new Map(), stats: {}, lf: {}, rf: {}, uf: {}, lim: { l: 40, r: 40, u: 40 } };
+const A = { tab: 'overview', list: [], reps: [], users: [], audit: [], deletionRequests: [], auditUnavailable: false, umap: new Map(), lmap: new Map(), notes: new Map(), lcount: new Map(), rcount: new Map(), stats: {}, lf: {}, rf: {}, uf: {}, lim: { l: 40, r: 40, u: 40 } };
 const ik = (t, id) => t + ':' + id;
 const dstr = d => d ? String(d).slice(0, 10) : '';
 const dtstr = d => d ? String(d).slice(0, 16).replace('T', ' ') : '';
@@ -1737,12 +2076,18 @@ function adminIndex() {
   });
 }
 async function adminLoad() {
-  const [al, rp, nt, us, st] = await Promise.all([sb.rpc('admin_listings'),
-    sb.from('reports').select('*').order('created_at', { ascending: false }).limit(3000),
-    sb.from('admin_notes').select('*'), sb.rpc('admin_users'), sb.rpc('admin_stats')]);
+  const [al, rp, nt, us, st, au, dr] = await Promise.all([sb.rpc('admin_listings'),
+    sb.from('reports').select('id,item_type,item_id,reporter_id,reason,note,status,created_at').order('created_at', { ascending: false }).limit(500),
+    sb.from('admin_notes').select('item_type,item_id,note,updated_by,updated_at').order('updated_at', { ascending: false }).limit(1000),
+    sb.rpc('admin_users'), sb.rpc('admin_stats'),
+    sb.rpc('admin_audit_events', { p_limit: 100 }),
+    sb.rpc('admin_account_deletion_requests', { p_limit: 100 })]);
   for (const r of [al, rp, nt, us, st]) if (r.error) throw r.error;
   A.list = al.data || [];
   A.reps = rp.data; A.users = us.data || []; A.stats = st.data || {};
+  A.auditUnavailable = !!(au.error || dr.error);
+  A.audit = au.error ? [] : (au.data || []);
+  A.deletionRequests = dr.error ? [] : (dr.data || []);
   A.notes = new Map(nt.data.map(n => [n.item_type + ':' + n.item_id, n]));
   adminIndex();
   await loadAdminRatings();
@@ -1758,7 +2103,7 @@ function pendCount() { return A.list.filter(i => i.ownership_doc && !i.verified)
 function openRepCount() { return A.reps.filter(r => r.status === 'open').length; }
 function drawAdmin() {
   const pend = pendCount(), openR = openRepCount();
-  const tabs = [['overview', 'dash', 'نظرة عامة'], ['listings', 'building', 'الإعلانات' + (pend ? ` <span class="bdg">${pend}</span>` : '')], ['reports', 'flag', 'البلاغات' + (openR ? ` <span class="bdg">${openR}</span>` : '')], ['users', 'users', 'المستخدمون']];
+  const tabs = [['overview', 'dash', 'نظرة عامة'], ['listings', 'building', 'الإعلانات' + (pend ? ` <span class="bdg">${pend}</span>` : '')], ['reports', 'flag', 'البلاغات' + (openR ? ` <span class="bdg">${openR}</span>` : '')], ['users', 'users', 'المستخدمون'], ['audit', 'file', 'سجل التدقيق' + (A.deletionRequests.some(r => r.status === 'pending') ? ` <span class="bdg">${A.deletionRequests.filter(r => r.status === 'pending').length}</span>` : '')]];
   $('#view').innerHTML = `<div class="page adm"><div class="wrap">
     <div class="adm-head"><div><h1>لوحة التحكم</h1><p class="sub">نظرة شاملة على الإعلانات والمستخدمين والبلاغات</p></div>
       <div class="row adm-top"><button class="btn btn-o" id="aRef">${ico('refresh')}تحديث</button><button class="btn btn-p" id="aExpAll">${ico('download')}تنزيل كل البيانات (Excel)</button></div></div>
@@ -1773,7 +2118,7 @@ function drawAdmin() {
   renderTab();
 }
 function setTab(t) { A.tab = t; $$('[data-at]').forEach(b => b.classList.toggle('on', b.dataset.at === t)); renderTab(); }
-function renderTab() { ({ overview: tabOverview, listings: tabListings, reports: tabReports, users: tabUsers })[A.tab](); }
+function renderTab() { ({ overview: tabOverview, listings: tabListings, reports: tabReports, users: tabUsers, audit: tabAudit })[A.tab](); }
 function refreshBadges() {
   const pend = pendCount(), openR = openRepCount();
   const set = (k, label, n) => { const b = $(`[data-at="${k}"]`); if (b) b.innerHTML = b.innerHTML.replace(/<span class="bdg">.*?<\/span>/, '').replace(/\s+$/, '') + (n ? ` <span class="bdg">${n}</span>` : ''); };
@@ -1812,6 +2157,44 @@ function hBars(items, color) {
   if (!items.length) return '<p class="na">لا توجد بيانات بعد</p>';
   const max = Math.max(...items.map(i => i.v), 1);
   return `<div class="hb">${items.map(i => `<div class="hb-r"><span>${esc(i.l)}</span><div class="hb-t"><i style="width:${(i.v / max * 100).toFixed(1)}%;background:${color}"></i></div><b>${i.v}</b></div>`).join('')}</div>`;
+}
+
+
+const AUDIT_LABELS = {
+  listing_created: 'إنشاء إعلان', listing_deleted: 'حذف إعلان', listing_status_changed: 'تغيير حالة إعلان',
+  listing_verified_changed: 'تغيير توثيق إعلان', listing_visibility_changed: 'إخفاء/إظهار إعلان',
+  ownership_document_changed: 'تغيير مستند ملكية', user_suspended_changed: 'إيقاف/تفعيل مستخدم',
+  report_created: 'بلاغ جديد', report_status_changed: 'تغيير حالة بلاغ',
+  admin_note_created: 'إنشاء ملاحظة إدارة', admin_note_updated: 'تعديل ملاحظة إدارة', admin_note_deleted: 'حذف ملاحظة إدارة',
+  contact_revealed: 'عرض رقم بائع', account_deletion_requested: 'طلب حذف حساب',
+  account_deletion_cancelled: 'إلغاء طلب حذف حساب', account_deletion_completed: 'اكتمال حذف حساب',
+  account_deletion_status_changed: 'تغيير حالة حذف حساب'
+};
+function tabAudit() {
+  const pending = A.deletionRequests.filter(r => r.status === 'pending');
+  const reqRows = A.deletionRequests.map(r => `<tr><td>${esc(dtstr(r.requested_at))}</td><td><b dir="ltr">${esc(r.email_snapshot || '—')}</b><small dir="ltr">${esc(r.user_id)}</small>${r.reason ? `<small>${esc(r.reason)}</small>` : ''}</td><td>${r.status === 'pending' ? '<span class="vchip wait">قيد المعالجة</span>' : r.status === 'completed' ? '<span class="vchip ok">مكتمل</span>' : '<span class="vchip no">ملغي</span>'}</td><td class="a-act">${r.status === 'pending' ? `<button type="button" class="btn btn-o btn-s" data-delreq="${r.id}:cancelled">إلغاء واستعادة</button><button type="button" class="btn btn-d btn-s" data-delreq="${r.id}:completed">إكمال بعد حذف Auth</button>` : esc(dtstr(r.resolved_at))}</td></tr>`).join('');
+  const auditRows = A.audit.map(e => {
+    const actor = e.actor_id ? ((A.umap.get(e.actor_id) || {}).full_name || String(e.actor_id).slice(0, 8)) : 'النظام';
+    return `<tr><td>${esc(dtstr(e.created_at))}</td><td><b>${esc(AUDIT_LABELS[e.event_type] || e.event_type)}</b><small>${esc(e.actor_role || '')}</small></td><td>${esc(actor)}</td><td>${esc(e.target_type || '—')}<small dir="ltr">${esc(e.target_id || '')}</small></td><td><code class="audit-details" dir="ltr">${esc(JSON.stringify(e.details || {}))}</code></td></tr>`;
+  }).join('');
+  $('#adb').innerHTML = `${A.auditUnavailable ? '<div class="a-alert bad"><span>سجل التدقيق غير مفعّل بعد. شغّل SQL الإصلاح السابع ثم اضغط تحديث.</span></div>' : ''}
+    <div class="a-card"><h3>طلبات حذف الحساب ${pending.length ? `<small>${pending.length} قيد المعالجة</small>` : ''}</h3>
+    <p>عند الإكمال: احذف مستخدم Auth من Supabase Dashboard أولاً، وراجع ملفات Storage الخاصة به، ثم اضغط «إكمال بعد حذف Auth» لتجهيل البروفايل وإغلاق الطلب. الإلغاء يستعيد الإعلانات التي أُخفيت بسبب الطلب فقط.</p>
+    ${A.deletionRequests.length ? `<div class="a-tw"><table class="a-tbl"><thead><tr><th>وقت الطلب</th><th>الحساب</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>${reqRows}</tbody></table></div>` : empty('لا توجد طلبات حذف', 'ستظهر هنا طلبات حذف الحساب.')}</div>
+    <div class="a-card"><h3>آخر أحداث التدقيق <small>أحدث 100 حدث</small></h3>
+    ${A.audit.length ? `<div class="a-tw"><table class="a-tbl"><thead><tr><th>الوقت</th><th>الحدث</th><th>الفاعل</th><th>الهدف</th><th>التفاصيل</th></tr></thead><tbody>${auditRows}</tbody></table></div>` : empty('لا توجد أحداث بعد', 'ستبدأ الأحداث بالظهور بعد تشغيل SQL الإصلاح السابع.')}</div>`;
+  $$('[data-delreq]').forEach(b => b.onclick = async () => {
+    const [id, status] = b.dataset.delreq.split(':');
+    const msg = status === 'completed'
+      ? 'هل حذفت مستخدم Auth وراجعت ملفات Storage؟ سيُجهّل البروفايل ويُغلق الطلب نهائياً.'
+      : 'إلغاء طلب الحذف واستعادة الحساب وإعلاناته التي أُخفيت بسبب الطلب؟';
+    if (!confirm(msg)) return;
+    b.disabled = true;
+    const r = await sb.rpc('admin_resolve_account_deletion', { p_request_id: id, p_status: status });
+    if (r.error) { b.disabled = false; return toast(errMsg(r.error), true); }
+    toast(status === 'completed' ? 'تم إغلاق طلب الحذف وتجهيل البروفايل' : 'تم إلغاء طلب الحذف واستعادة الحساب');
+    await adminLoad(); drawAdmin();
+  });
 }
 
 // ----- مؤشرات وسلاسل زمنية -----
@@ -2133,7 +2516,7 @@ async function adminAct(act, key, el) {
 function loadXLSX() {
   if (window.XLSX) return Promise.resolve(window.XLSX);
   return new Promise((res, rej) => {
-    const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    const sc = document.createElement('script'); sc.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'; sc.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT'; sc.crossOrigin = 'anonymous'; sc.referrerPolicy = 'no-referrer';
     sc.onload = () => res(window.XLSX); sc.onerror = () => rej(new Error('تعذّر تحميل مكتبة Excel، تحقق من الاتصال بالإنترنت'));
     document.head.append(sc);
   });
@@ -2241,7 +2624,7 @@ async function viewCompare() {
   let list;
   try {
     if (DEMO) list = DEMO_ITEMS.filter(i => ids.includes(String(i.id)));
-    else { const { data, error } = await sb.from(TYPES[type].publicTable).select('*').in('id', ids); if (error) throw error; list = data.map(r => ({ ...r, type })); }
+    else { const { data, error } = await sb.from(TYPES[type].publicTable).select(PUBLIC_COLS[type]).in('id', ids); if (error) throw error; list = data.map(r => ({ ...r, type })); }
   } catch { root.innerHTML = `<div class="page"><div class="wrap">${empty('تعذّر تحميل المقارنة', 'حاول مرة أخرى.', `<a class="btn btn-p" href="${back}">رجوع</a>`)}</div></div>`; return; }
   list.sort((a, b) => ids.indexOf(String(a.id)) - ids.indexOf(String(b.id)));
   const found = list.map(i => String(i.id));
@@ -2358,9 +2741,9 @@ async function loadSimilar(it) {
     let pool;
     if (DEMO) pool = DEMO_ITEMS.filter(x => x.type === it.type && x.id !== it.id);
     else {
-      let q = sb.from(TYPES[it.type].publicTable).select('*').eq('status', 'available').eq('is_hidden', false).neq('id', it.id);
+      let q = sb.from(TYPES[it.type].publicTable).select(PUBLIC_COLS[it.type]).eq('status', 'available').eq('is_hidden', false).neq('id', it.id);
       if (it.type === 'real_estate' && it.deal_type) q = q.eq('deal_type', it.deal_type);
-      const { data, error } = await q.order('created_at', { ascending: false }).limit(60);
+      const { data, error } = await q.order('created_at', { ascending: false }).limit(24);
       if (error) throw error;
       pool = data.map(r => ({ ...r, type: it.type }));
     }
@@ -2380,7 +2763,7 @@ async function loadSimilar(it) {
     const list = pool.map(x => ({ x, sc: score(x) })).filter(o => o.sc >= 2)
       .sort((a, b) => b.sc - a.sc || new Date(b.x.created_at) - new Date(a.x.created_at)).slice(0, 4).map(o => o.x);
     if (!list.length) return;
-    S.items[it.type] = list; // لتعمل "المعاينة" داخل البطاقات
+    mergeItems(it.type, list); // لتعمل "المعاينة" داخل البطاقات
     wrap.innerHTML = `<h2>${it.type === 'car' ? 'سيارات مشابهة' : 'عقارات مشابهة'}</h2><div class="grid">${list.map(card).join('')}</div>`;
     wrap.hidden = false; reveal(wrap);
   } catch (e) { console.warn('similar failed', e); }
@@ -2438,7 +2821,7 @@ async function viewDetail() {
   let it;
   try {
     if (DEMO) it = DEMO_ITEMS.find(i => i.id === id) || DEMO_ITEMS.find(i => i.type === type);
-    else { const { data, error } = await sb.from(T.publicTable).select('*').eq('id', id).single(); if (error) throw error; it = { ...data, type }; try { const vk = 'mubashir:v:' + id; if (!sessionStorage.getItem(vk)) { sessionStorage.setItem(vk, '1'); sb.rpc('increment_views', { p_type: type, p_id: id }); } } catch { } }
+    else { const { data, error } = await sb.from(T.publicTable).select(PUBLIC_COLS[type]).eq('id', id).single(); if (error) throw error; it = { ...data, type }; try { const vk = 'mubashir:v:' + id; if (!sessionStorage.getItem(vk)) { sessionStorage.setItem(vk, '1'); sb.rpc('increment_views', { p_type: type, p_id: id }); } } catch { } }
   } catch { it = null; }
   if (!it) { root.innerHTML = `<div class="page"><div class="wrap">${empty('الإعلان غير موجود', 'ربما تم حذفه أو بيعه.', `<a class="btn btn-p" href="index.html#/${type === 'car' ? 'cars' : 'real-estate'}">العودة للتصفح</a>`)}</div></div>`; return; }
   S.cur = it;
@@ -2457,7 +2840,7 @@ async function viewDetail() {
   root.innerHTML = `<div class="page"><div class="wrap">
   <div class="crumb"><a href="index.html#/">الرئيسية</a>${ico('arrowL')}<a href="index.html#/${type === 'car' ? 'cars' : 'real-estate'}">${T.label}</a>${ico('arrowL')}<span>${esc(it.title)}</span></div>
   <div class="dg"><div>
-    <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">`  : placeholderHTML(type)}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount">1 / ${imgs.length}</span>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}</div>
+    <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">`  : placeholderHTML(type)}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount">1 / ${imgs.length}</span>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}${sealHTML(it)}</div>
       ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<button class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}</div>
     <div class="panel mobile-summary"><div class="big">${price(it)}</div><h1>${esc(it.title)}</h1><div class="loc">${ico('pin')}${esc(it.location)}</div>${sealBox}</div>
     <div class="panel" style="margin-top:16px"><h2>التفاصيل</h2><div class="sg">${rows.filter(r => r[2] != null && r[2] !== '').map(([i, l, v]) => `<div>${ico(i)}<span><small>${l}</small><b>${esc(v)}</b></span></div>`).join('')}</div></div>
@@ -2537,7 +2920,7 @@ function hideLoader() {
   }
   if (IS_HOME) {
     $('#view').innerHTML = `<div class="page"><div class="wrap"><div class="grid">${skeleton(4)}</div></div></div>`;
-    try { await loadAll(); } catch (x) { $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('تعذّر تحميل الإعلانات', errMsg(x), `<button class="btn btn-p" onclick="location.reload()">إعادة المحاولة</button>`)}</div></div>`; hideLoader(); return; }
+    try { await loadAll(); } catch (x) { $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('تعذّر تحميل الإعلانات', errMsg(x), `<button type="button" class="btn btn-p" id="loadRetry">إعادة المحاولة</button>`)}</div></div>`; if ($('#loadRetry')) $('#loadRetry').onclick = () => location.reload(); hideLoader(); return; }
     addEventListener('hashchange', route); route(); hideLoader();
   } else { await viewDetail(); hideLoader(); }
 
