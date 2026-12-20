@@ -673,8 +673,8 @@ function specs(it) {
 }
 const sealHTML = it => it.verified
   ? `<span class="seal" title="موثّق: البائع هو مالك ${it.type === 'car' ? 'السيارة' : 'العقار'}">${ico('shield')}<span>موثّق</span></span>`
-  : `<span class="seal unverified" title="غير موثّق: لم يرفع البائع مستند ملكية">${ico('info')}<span>غير موثّق</span></span>`;
-const verBadge = it => it.verified ? `<span class="vchip ok">${ico('shield')}موثّق</span>` : it.ownership_doc ? `<span class="vchip wait">مستند قيد المراجعة</span>` : `<a class="vchip no" href="#/edit/${it.type}/${it.id}">غير موثّق — ارفع مستند الملكية</a>`;
+  : '';
+const verBadge = it => it.verified ? `<span class="vchip ok">${ico('shield')}موثّق</span>` : it.ownership_doc ? `<span class="vchip wait">مستند قيد المراجعة</span>` : `<a class="vchip no" href="#/edit/${it.type}/${it.id}">ارفع مستند الملكية</a>`;
 const specHTML = it => specs(it).filter(Boolean).map(([i, t]) => `<span>${ico(i)}${esc(t)}</span>`).join('');
 
 /* المواصفات الإضافية (تظهر عند hover ضمن توسّع خفيف) */
@@ -724,11 +724,13 @@ function card(it) {
           <h3 class="list-title">${esc(it.title)}</h3>
           <div class="card-actions list-actions">${btnFav}${btnCmp}${btnPrev}</div>
         </div>
-        <div class="list-meta">${seal}${rateBlock}</div>
-        <div class="list-body">
-          <div class="price">${price(it)}</div>
+        <div class="list-middle">
           <div class="loc">${ico('pin')}${esc(it.location)}</div>
           <div class="specs">${specHTML(it)}</div>
+        </div>
+        <div class="list-bottom">
+          <div class="price">${price(it)}</div>
+          <div class="list-meta">${seal}${rateBlock}</div>
         </div>
       </div></a>`;
   }
@@ -1133,6 +1135,51 @@ function initMagneticButtons() {
 }
 
 
+
+S.homeMode = S.homeMode || { real_estate: 'latest', car: 'latest' };
+const HOME_LIMIT = 20;
+function homeItems(type) {
+  const items = [...(S.items[type] || [])];
+  if (S.homeMode[type] === 'rated') {
+    items.sort((a, b) => {
+      const ra = S.ratings[type + ':' + a.id] || { avg: 0, cnt: 0 };
+      const rb = S.ratings[type + ':' + b.id] || { avg: 0, cnt: 0 };
+      return rb.avg - ra.avg || rb.cnt - ra.cnt || new Date(b.created_at) - new Date(a.created_at);
+    });
+  } else {
+    items.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  }
+  return items.slice(0, HOME_LIMIT);
+}
+const homeModeControlHTML = type => `<div class="home-mode-seg" role="group" aria-label="ترتيب ${type === 'car' ? 'السيارات' : 'العقارات'}">
+  <button type="button" data-home-mode="${type}:latest" class="${S.homeMode[type] === 'latest' ? 'on' : ''}" aria-pressed="${S.homeMode[type] === 'latest'}">الأحدث</button>
+  <button type="button" data-home-mode="${type}:rated" class="${S.homeMode[type] === 'rated' ? 'on' : ''}" aria-pressed="${S.homeMode[type] === 'rated'}">الأعلى تقييماً</button>
+</div>`;
+function renderHomeGrid(type) {
+  const g = document.querySelector(`[data-grid="${type}"]`);
+  if (!g) return;
+  const items = homeItems(type);
+  const label = type === 'car' ? 'سيارات' : 'عقارات';
+  g.innerHTML = items.length ? items.map(card).join('') : empty(`لا توجد ${label} بعد`, type === 'car' ? 'كن أول من يعرض سيارة.' : 'كن أول من يعرض عقاراً.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`);
+  if (S.layout === 'list') g.scrollTop = 0; else g.scrollLeft = 0;
+  reveal(g);
+}
+function bindHomeModeControls() {
+  $$('[data-home-mode]').forEach(b => b.onclick = () => {
+    const [type, mode] = b.dataset.homeMode.split(':');
+    S.homeMode[type] = mode;
+    $$(`[data-home-mode^="${type}:"]`).forEach(x => {
+      const on = x === b;
+      x.classList.toggle('on', on); x.setAttribute('aria-pressed', on);
+    });
+    const title = document.querySelector(`[data-home-title="${type}"]`);
+    if (title) title.textContent = mode === 'rated'
+      ? (type === 'car' ? 'السيارات الأعلى تقييماً' : 'العقارات الأعلى تقييماً')
+      : (type === 'car' ? 'أحدث السيارات' : 'أحدث العقارات');
+    renderHomeGrid(type);
+  });
+}
+
 const LAYOUTS = [['grid','شبكة كبيرة'],['medium','متوسط'],['list','شرائط']];
 const layoutControlHTML = () => `<div class="layout-seg" role="group" aria-label="طريقة عرض الإعلانات">${LAYOUTS.map(([v,l]) => `<button type="button" data-layout-choice="${v}" class="${S.layout === v ? 'on' : ''}" aria-pressed="${S.layout === v}">${l}</button>`).join('')}</div>`;
 function setLayout(layout) {
@@ -1149,8 +1196,7 @@ function setLayout(layout) {
     else if (layout === 'medium') { g.classList.add('medium','hscroll'); bindWheelScroll(g, { axis:'x' }); }
     else { g.classList.add('hscroll'); bindWheelScroll(g, { axis:'x' }); }
     const type = g.dataset.grid;
-    if (type && S.items[type]) g.innerHTML = S.items[type].slice(0,12).map(card).join('') || g.innerHTML;
-    reveal(g);
+    if (type && S.items[type]) renderHomeGrid(type);
   });
   const res = $('#res');
   if (res) {
@@ -1182,14 +1228,16 @@ function viewHome() {
     <div class="line"><b></b><i></i><b></b></div>
     <div class="pair"><span class="n">${ca.length}</span><div><b>سيارة معروضة</b><small>جديدة ومستعملة</small></div></div>
   </div></div></section>
-  <section class="sec"><div class="wrap"><div class="sh"><div><h2>أحدث العقارات</h2></div><div class="sh-actions">
+  <section class="sec home-sec"><div class="wrap"><div class="sh"><div><h2 data-home-title="real_estate">${S.homeMode.real_estate === 'rated' ? 'العقارات الأعلى تقييماً' : 'أحدث العقارات'}</h2></div><div class="sh-actions">
+      ${homeModeControlHTML('real_estate')}
       ${layoutControlHTML()}
       <a class="btn btn-o" href="#/real-estate">كل العقارات</a></div></div>
-    <div class="grid ${gridCls}" data-grid="real_estate" data-wheel="real_estate">${re.slice(0,12).map(card).join('') || empty('لا توجد عقارات بعد', 'كن أول من يعرض عقاراً.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
-  <section class="sec alt"><div class="wrap"><div class="sh"><div><h2>أحدث السيارات</h2></div><div class="sh-actions">
+    <div class="grid ${gridCls}" data-grid="real_estate" data-wheel="real_estate">${homeItems('real_estate').map(card).join('') || empty('لا توجد عقارات بعد', 'كن أول من يعرض عقاراً.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
+  <section class="sec alt home-sec"><div class="wrap"><div class="sh"><div><h2 data-home-title="car">${S.homeMode.car === 'rated' ? 'السيارات الأعلى تقييماً' : 'أحدث السيارات'}</h2></div><div class="sh-actions">
+      ${homeModeControlHTML('car')}
       ${layoutControlHTML()}
       <a class="btn btn-o" href="#/cars">كل السيارات</a></div></div>
-    <div class="grid ${gridCls}" data-grid="car" data-wheel="car">${ca.slice(0,12).map(card).join('') || empty('لا توجد سيارات بعد', 'كن أول من يعرض سيارة.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
+    <div class="grid ${gridCls}" data-grid="car" data-wheel="car">${homeItems('car').map(card).join('') || empty('لا توجد سيارات بعد', 'كن أول من يعرض سيارة.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
   <section class="sec"><div class="wrap"><div class="sh"><h2>كيف تعمل مباشر</h2></div><div class="steps">
     <div class="step">${ico('plus')}<h3>انشر إعلانك</h3><p>أضف الصور والسعر والمواصفات في دقائق، والنشر مجاني.</p></div>
     <div class="step">${ico('search')}<h3>ابحث وقارن</h3><p>فلترة بالسعر والمواصفات، وحفظ ما يعجبك في المفضلة.</p></div>
@@ -1199,6 +1247,7 @@ function viewHome() {
   $$('[data-seg]').forEach(b => b.onclick = () => { seg = b.dataset.seg; $$('[data-seg]').forEach(x => x.classList.toggle('on', x === b)); });
   $('#heroForm').onsubmit = e => { e.preventDefault(); S.q = $('#hq').value.trim(); location.hash = '#/' + seg; };
   bindLayoutControls();
+  bindHomeModeControls();
   // ربط التمرير السلس بشريطي العقارات والسيارات (افتراضياً)
   $$('[data-wheel]').forEach(el => {
     if (S.layout === 'list') { el.classList.add('vscroll'); bindWheelScroll(el, { axis: 'y' }); }
@@ -1651,7 +1700,7 @@ function filteredListings() {
 }
 function lrow(it) {
   const u = sellerOf(it), k = ik(it.type, it.id), n = noteOf(it.type, it.id), rc = A.rcount.get(k) || 0;
-  const ver = it.verified ? '<span class="vchip ok">موثّق</span>' : it.ownership_doc ? '<span class="vchip wait">مستند بانتظار المراجعة</span>' : '<span class="vchip no">غير موثّق</span>';
+  const ver = it.verified ? '<span class="vchip ok">موثّق</span>' : it.ownership_doc ? '<span class="vchip wait">مستند بانتظار المراجعة</span>' : '';
   const stOpts = Object.entries(ST).filter(([x]) => it.type === 'real_estate' || x !== 'rented').map(([x, l]) => `<option value="${x}" ${it.status === x ? 'selected' : ''}>${l}</option>`).join('');
   return `<tr class="${it.is_hidden ? 'hid' : ''}"><td class="a-ti"><div class="a-it">${(it.images || [])[0] ? `<img src="${esc(it.images[0])}" alt="">` : `<i>${ico(TYPES[it.type].icon)}</i>`}<div><b>${esc(it.title)}</b><small>${TYPES[it.type].one} · ${esc(it.location)} · ${price(it)}</small>${it.is_hidden ? '<small class="warn">مخفي من الموقع</small>' : ''}${rc ? `<small class="warn">${rc} بلاغ</small>` : ''}${n ? `<small class="a-note">${ico('file')}${esc(n)}</small>` : ''}</div></div></td>
     <td><button type="button" class="a-link" data-act="seller" data-k="${it.seller_id}">${esc(u.full_name || '—')}</button><small dir="ltr">${esc(u.phone || '')}</small>${u.suspended ? '<small class="warn">حسابه موقوف</small>' : ''}</td>
@@ -1673,7 +1722,7 @@ function tabListings() {
     <input class="in" id="lq" type="search" placeholder="بحث: عنوان، مدينة، اسم أو هاتف البائع…" value="${esc(f.q || '')}">
     <select class="in" id="lt">${opts({ '': 'النوع: الكل', real_estate: 'عقارات', car: 'سيارات' }, f.t || '')}</select>
     <select class="in" id="ls">${opts({ '': 'الحالة: الكل', ...ST }, f.s || '')}</select>
-    <select class="in" id="lv">${opts({ '': 'التوثيق: الكل', ver: 'موثّق', pend: 'مستند بانتظار المراجعة', none: 'غير موثّق' }, f.v || '')}</select>
+    <select class="in" id="lv">${opts({ '': 'التوثيق: الكل', ver: 'موثّق', pend: 'مستند بانتظار المراجعة', none: 'بدون مستند' }, f.v || '')}</select>
     <select class="in" id="lh">${opts({ '': 'الظهور: الكل', vis: 'ظاهر', hid: 'مخفي' }, f.h || '')}</select>
     ${f.seller ? `<button type="button" class="chip on" id="lsx">إعلانات: ${esc((A.umap.get(f.seller) || {}).full_name || 'مستخدم')} ×</button>` : ''}
     <button type="button" class="btn btn-o btn-s" id="lrs">مسح</button><span class="a-cnt" id="lcnt"></span>
@@ -1916,7 +1965,7 @@ function lrowX(it) {
   return {
     'النوع': TYPES[it.type].one, 'العنوان': it.title, 'السعر': Number(it.price), 'العملة': it.currency, 'المدينة / المنطقة': it.location,
     'الحالة': ST[it.status] || it.status, 'الظهور': it.is_hidden ? 'مخفي' : 'ظاهر',
-    'التوثيق': it.verified ? 'موثّق' : it.ownership_doc ? 'بانتظار المراجعة' : 'غير موثّق',
+    'التوثيق': it.verified ? 'موثّق' : it.ownership_doc ? 'بانتظار المراجعة' : 'بدون مستند',
     'المشاهدات': it.views || 0, 'عدد البلاغات': A.rcount.get(k) || 0, 'تاريخ النشر': dtstr(it.created_at), 'تاريخ البيع/الإيجار': dtstr(it.closed_at),
     'المساحة م²': it.area_sqm || '', 'غرف النوم': it.bedrooms || '', 'الماركة': it.brand || '', 'الموديل': it.model || '', 'سنة الصنع': it.year || '',
     'البائع': u.full_name || '', 'هاتف البائع': u.phone || '', 'بريد البائع': u.email || '', 'حساب البائع': u.suspended ? 'موقوف' : 'نشط',
@@ -2017,7 +2066,7 @@ async function viewCompare() {
     { l: 'سنة الصنع', v: i => i.year, n: i => i.year, b: 'high' },
     { l: 'المسافة المقطوعة', v: i => i.mileage != null ? fmt(i.mileage) + ' كم' : null, n: i => i.mileage, b: 'low' },
     { l: 'الحالة', v: i => L.cond[i.condition] }, { l: 'الوقود', v: i => L.fuel[i.fuel_type] }, { l: 'ناقل الحركة', v: i => L.trans[i.transmission] }, { l: 'اللون', v: i => i.color },
-    { l: 'التوثيق', v: i => i.verified ? 'موثّق ✓' : 'غير موثّق' },
+    { l: 'التوثيق', v: i => i.verified ? 'موثّق ✓' : '—' },
     { l: 'تاريخ النشر', v: i => when(i.created_at) }
   ] : [
     { l: 'السعر', v: i => price(i), n: i => Number(i.price), b: 'low', cur: true },
@@ -2028,7 +2077,7 @@ async function viewCompare() {
     { l: 'غرف النوم', v: i => i.bedrooms, n: i => i.bedrooms, b: 'high' },
     { l: 'الحمامات', v: i => i.bathrooms, n: i => i.bathrooms, b: 'high' },
     { l: 'الطابق', v: i => i.floor_number },
-    { l: 'التوثيق', v: i => i.verified ? 'موثّق ✓' : 'غير موثّق' },
+    { l: 'التوثيق', v: i => i.verified ? 'موثّق ✓' : '—' },
     { l: 'تاريخ النشر', v: i => when(i.created_at) }
   ]).filter(r => list.some(i => dash(r.v(i)) != null));
   const best = r => {
@@ -2206,7 +2255,7 @@ async function viewDetail() {
   const ownerWord = type === 'car' ? 'السيارة' : 'العقار';
   const sealBox = it.verified
     ? `<div class="seal-lg">${ico('shield')}<div><b>موثّق بمباشر</b><small>تم التحقق من أن البائع هو مالك ${ownerWord} وليس وسيطاً</small></div></div>`
-    : `<div class="unver">${ico('info')}<span>غير موثّق: لم يرفع البائع مستند ملكية، فقد يكون وسيطاً. تأكّد من الملكية قبل أي دفع.</span></div>`;
+    : '';
   // [جديد] النجوم في صفحة التفاصيل
   const rateBox = `<div class="panel" data-rate-detail="${k}" style="margin-top:16px">${ratingDetailInner(it, k)}</div>`;
   root.innerHTML = `<div class="page"><div class="wrap">
