@@ -64,7 +64,7 @@ const L = {
   fuel: { gasoline: 'بنزين', diesel: 'ديزل', electric: 'كهرباء', hybrid: 'هجين' }, trans: { automatic: 'أوتوماتيك', manual: 'يدوي' }, cond: { new: 'جديدة', used: 'مستعملة' }
 };
 const fmt = n => Number(n).toLocaleString('en-US');
-const price = it => `${fmt(it.price)} ${CUR[it.currency] || it.currency || ''}`;
+const price = it => `${fmt(it.price)} ${esc(CUR[it.currency] || '')}`;
 const when = d => new Date(d).toLocaleDateString('ar', { day: 'numeric', month: 'long', year: 'numeric' });
 const opts = (o, sel = '') => Object.entries(o).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
 
@@ -144,7 +144,7 @@ function confetti() {
   const cv = $('#confetti'); if (!cv) return;
   const ctx = cv.getContext('2d'); cv.classList.add('on');
   cv.width = innerWidth; cv.height = innerHeight;
-  const cols = ['#0B5D57', '#0E7A6E', '#D9822B', '#F2A65A', '#7C3AED', '#A78BFA'];
+  const cols = ['#075E54', '#0A7A6B', '#F06423', '#FF9A5C', '#FFF3DF', '#7FB8AD'];
   const P = Array.from({ length: 140 }, () => ({
     x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * 0.4,
     w: 6 + Math.random() * 7, h: 4 + Math.random() * 6,
@@ -563,7 +563,7 @@ async function loadFavs() {
 }
 
 // ===== الهيكل العام =====
-const logo = `<svg viewBox="0 0 34 34" fill="none"><rect width="34" height="34" rx="8" fill="#0B5D57"/><circle cx="8" cy="17" r="3.5" fill="#D9822B"/><circle cx="26" cy="17" r="3.5" fill="#fff"/><path d="M12 17h10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+const logo = `<svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><defs><linearGradient id="mopasherLogo" x1="4" y1="4" x2="32" y2="32"><stop stop-color="#0A7A6B"/><stop offset="1" stop-color="#043F3A"/></linearGradient></defs><rect width="36" height="36" rx="11" fill="url(#mopasherLogo)"/><path d="M10 23.5c4.8 0 5.2-11 10-11 2.4 0 3.7 1.5 6 1.5" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round"/><circle cx="10" cy="23.5" r="3" fill="#FFF8EC"/><circle cx="26" cy="14" r="3.4" fill="#F06423" stroke="#FFF8EC" stroke-width="1.6"/></svg>`;
 function chrome() {
   $('#top').innerHTML = (S.suspended ? `<div class="demo">حسابك موقوف مؤقتاً: يمكنك التصفّح لكن لا يمكنك النشر أو إرسال الرسائل. راجع رسائل الإدارة في حسابك.</div>` : '') + (DEMO ? `<div class="demo">وضع تجريبي: ضع مفتاح Supabase في script.js لتفعيل التسجيل والنشر</div>` : '') + `
   <header class="top"><div class="wrap">
@@ -574,10 +574,10 @@ function chrome() {
       ${S.admin ? `<a href="${BASE}#/admin" data-nav="admin">${ico('dash')}لوحة التحكم</a>` : ''}
     </nav>
     <div class="acts">
-      <a class="btn btn-h" href="${BASE}#/add">${ico('plus')}<span class="hide-m">أضف إعلانك</span></a>
+      <a class="btn btn-h add-btn" href="${BASE}#/add" aria-label="أضف إعلانك">${ico('plus')}<span class="hide-m">أضف إعلانك</span></a>
       ${S.user ? `<a class="btn btn-o" href="${BASE}#/account">${ico('user')}<span class="hide-m">حسابي</span>${S.unread ? `<span class="bdg">${S.unread}</span>` : ''}</a><button class="btn btn-o hide-m" id="logout" aria-label="تسجيل الخروج">${ico('out')}</button>`
         : `<button class="btn btn-o" id="loginBtn">دخول</button><button class="btn btn-p hide-m" id="regBtn">حساب جديد</button>`}
-      <button class="burger" id="burger" aria-label="القائمة">${ico('menu')}</button>
+      <button type="button" class="burger" id="burger" aria-label="القائمة" aria-expanded="false" aria-controls="nav">${ico('menu')}</button>
     </div></div></header>`;
   $('#bottom').innerHTML = `<footer class="foot"><div class="wrap"><a class="logo" href="index.html#/">${logo}مباشر</a>
     <nav><a href="${BASE}#/real-estate">عقارات</a><a href="${BASE}#/cars">سيارات</a><a href="${BASE}#/add">أضف إعلانك</a></nav>
@@ -592,7 +592,7 @@ function chrome() {
     <button id="fab" type="button">${ico('arrowL')}</button>
     <div class="modal" id="celebrate" role="dialog" aria-modal="true"><div class="cc"></div></div>
     <canvas id="confetti"></canvas>`;
-  $('#burger').onclick = () => $('#nav').classList.toggle('open');
+  $('#burger').onclick = () => { const nav = $('#nav'), open = nav.classList.toggle('open'); $('#burger').setAttribute('aria-expanded', open); $('#burger').innerHTML = ico(open ? 'x' : 'menu'); };
   if ($('#loginBtn')) { $('#loginBtn').onclick = () => openAuth('login'); $('#regBtn').onclick = () => openAuth('register'); }
   if ($('#logout')) $('#logout').onclick = async () => { await sb.auth.signOut(); toast('تم تسجيل الخروج'); if (IS_HOME) location.hash = '#/'; };
   $('#amX').onclick = closeAuth; $('#authModal').onclick = e => { if (e.target.id === 'authModal') closeAuth(); };
@@ -609,16 +609,18 @@ function openAuth(mode = 'login', cb) {
   const reg = mode === 'register', rst = mode === 'reset';
   $('#amT').textContent = reg ? 'إنشاء حساب' : rst ? 'استعادة كلمة المرور' : 'تسجيل الدخول';
   $('#authForm').innerHTML = `
-    ${reg ? `<div class="f"><label for="fn">الاسم الكامل</label><input class="in" id="fn" required autocomplete="name"></div>` : ''}
-    <div class="f"><label for="em">البريد الإلكتروني</label><input class="in" id="em" type="email" required autocomplete="email" dir="ltr"></div>
+    ${reg ? `<div class="f"><label for="fn">الاسم الكامل</label><input class="in" id="fn" required autocomplete="name" placeholder="اسمك الكامل"></div>` : ''}
+    <div class="f"><label for="em">البريد الإلكتروني</label><input class="in" id="em" type="email" required autocomplete="email" dir="ltr" placeholder="name@example.com"></div>
     ${reg ? `<div class="f"><label for="ph">رقم الهاتف (يظهر للمشتري المسجّل فقط)</label><input class="in" id="ph" type="tel" required autocomplete="tel" dir="ltr" placeholder="0912345678 أو +249912345678"></div>` : ''}
-    ${rst ? '' : `<div class="f"><label for="pw">كلمة المرور</label><input class="in" id="pw" type="password" required minlength="6" autocomplete="${reg ? 'new' : 'current'}-password" dir="ltr"></div>`}
+    ${rst ? '' : `<div class="f"><label for="pw">كلمة المرور</label><div class="pw-wrap"><input class="in" id="pw" type="password" required minlength="6" autocomplete="${reg ? 'new' : 'current'}-password" dir="ltr" placeholder="••••••••"><button type="button" class="pw-toggle" id="pwToggle" aria-label="إظهار كلمة المرور">${ico('eye')}</button></div></div>`}
     <div class="err" id="amErr" role="alert"></div>
     <button class="btn btn-p btn-w" type="submit">${reg ? 'إنشاء الحساب' : rst ? 'أرسل رابط الاستعادة' : 'دخول'}</button>
     ${mode === 'login' ? `<button type="button" class="btn btn-s btn-w" id="forgot">نسيت كلمة المرور؟</button>` : ''}`;
   $('#amSw').innerHTML = reg ? `عندك حساب؟ <button id="sw">سجّل دخولك</button>` : `ليس لديك حساب؟ <button id="sw">أنشئ حساباً</button>`;
   $('#sw').onclick = () => openAuth(reg ? 'login' : 'register', afterAuth);
   if ($('#forgot')) $('#forgot').onclick = () => openAuth('reset');
+  const pwToggle = $('#pwToggle');
+  if (pwToggle) pwToggle.onclick = () => { const pw = $('#pw'), show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; pwToggle.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'); pw.focus(); };
   $('#authModal').classList.add('open'); setTimeout(() => $('#authForm input').focus(), 50);
 }
 function closeAuth() { const m = $('#authModal'); if (m) m.classList.remove('open'); }
@@ -702,7 +704,7 @@ function card(it) {
   const imgs = it.images || [];
   const dots = imgs.length > 1 ? `<div class="carousel">${imgs.slice(0, 5).map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : '';
   const lay = S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : 'grid';
-  const btnFav = `<button class="fav ${on ? 'on' : ''}" data-fav="${k}" aria-pressed="${on}" aria-label="المفضلة">${ico('heart')}</button>`;
+  const btnFav = `<button type="button" class="fav ${on ? 'on' : ''}" data-fav="${k}" aria-pressed="${on}" aria-label="المفضلة">${ico('heart')}</button>`;
   const btnCmp = `<button type="button" class="cmpb ${cm ? 'on' : ''}" data-cmp="${k}" aria-pressed="${cm}" aria-label="أضف للمقارنة" title="قارن">${ico('cmp')}</button>`;
   const btnPrev = `<button type="button" class="hover-cta" data-expand="${k}" aria-label="معاينة سريعة">${ico('expand')}معاينة</button>`;
   const rate = ratingInlineHTML(it);
@@ -718,14 +720,11 @@ function card(it) {
         <span class="tag ${rent ? 'rent' : ''}">${esc(tag)}</span>
         ${dots}</div>
       <div class="cb cb--list">
-        <div class="list-head">
+        <div class="list-top">
           <h3 class="list-title">${esc(it.title)}</h3>
-          ${seal}
-          ${btnFav}
-          ${btnCmp}
-          ${btnPrev}
-          ${rateBlock}
+          <div class="card-actions list-actions">${btnFav}${btnCmp}${btnPrev}</div>
         </div>
+        <div class="list-meta">${seal}${rateBlock}</div>
         <div class="list-body">
           <div class="price">${price(it)}</div>
           <div class="loc">${ico('pin')}${esc(it.location)}</div>
@@ -751,7 +750,7 @@ function card(it) {
       ${extraSpecs(it)}
     </div></a>`;
 }
-const empty = (msg = 'لا توجد نتائج مطابقة', sub = 'جرّب تقليل الفلاتر أو تغيير كلمات البحث.', btn = '') => `<div class="empty">${ico('search')}<h3>${msg}</h3><p>${sub}</p>${btn}</div>`;
+const empty = (msg = 'لا توجد نتائج مطابقة', sub = 'جرّب تقليل الفلاتر أو تغيير كلمات البحث.', btn = '', icon = 'search') => `<div class="empty">${ico(icon)}<h3>${msg}</h3><p>${sub}</p>${btn}</div>`;
 const skeleton = n => Array(n).fill('<div class="sk"></div>').join('');
 // ===== [جديد] نظام التقييم بالنجوم =====
 const RATE_STORE = 'mubashir:ratings';
@@ -823,11 +822,9 @@ function starsDisplayHTML(avg, size = 'sm') {
 
 function ratingInlineHTML(it) {
   const k = it.type + ':' + it.id, r = S.ratings[k] || { avg: 0, cnt: 0 };
-  const label = r.cnt ? `${r.avg}` : '—';
-  const cntTxt = r.cnt ? `(${r.cnt})` : '';
   return `<div class="rate-line" data-rate-line="${k}">
     <button type="button" class="rate-btn" data-rate-open="${k}" aria-label="قيّم ${esc(it.title)}">${ico('star')}<span>قيّم</span></button>
-    <span class="rate-avg" data-rate-avg="${k}">${starsDisplayHTML(r.avg, 'sm')}<b>${label}</b>${cntTxt}</span>
+    <span class="rate-avg" data-rate-avg="${k}">${r.cnt ? `${starsDisplayHTML(r.avg, 'sm')}<b>${r.avg}</b>(${r.cnt})` : '<span class="no-rate">لا تقييمات بعد</span>'}</span>
   </div>`;
 }
 
@@ -838,7 +835,7 @@ function itByKey(type, id) {
 function refreshRatingUI(type, id) {
   const k = type + ':' + id, r = S.ratings[k] || { avg: 0, cnt: 0 };
   $$(`[data-rate-avg="${k}"]`).forEach(el => {
-    el.innerHTML = `${starsDisplayHTML(r.avg, 'sm')}<b>${r.cnt ? r.avg : '—'}</b>${r.cnt ? `(${r.cnt})` : ''}`;
+    el.innerHTML = r.cnt ? `${starsDisplayHTML(r.avg, 'sm')}<b>${r.avg}</b>(${r.cnt})` : '<span class="no-rate">لا تقييمات بعد</span>';
   });
   $$(`[data-rate-detail="${k}"]`).forEach(el => { el.innerHTML = ratingDetailInner(itByKey(type, id), k); });
   if (window.__detailRatingKey === k) renderDetailRating(type, id);
@@ -1027,192 +1024,70 @@ document.addEventListener('click', e => {
 });
 
 // ===== [جديد] تصغير وتلاشي البطاقات القريبة من حافة التمرير =====
-function bindEdgeFade(el, axis = 'x') {
-  if (!el || el.dataset.edgeFadeBound) return;
-  el.dataset.edgeFadeBound = '1';
-  el.classList.add('edge-shrink');
-
-  const isH = axis === 'x';
-  const MARGIN = 70; // مسافة تأثير التصغير من الحافة (px)
-  let raf = null;
-
-  const children = () => {
-    // نأخذ العناصر المباشرة فقط (البطاقات) دون العناصر المساعدة
-    return [...el.children].filter(c => c.nodeType === 1 && !c.classList.contains('scroll-top'));
-  };
-
-  const update = () => {
-    raf = null;
-    const items = children();
-    if (!items.length) return;
-    const rect = el.getBoundingClientRect();
-    const startEdge = isH ? rect.left : rect.top;
-    const endEdge = isH ? rect.right : rect.bottom;
-
-    for (const it of items) {
-      const r = it.getBoundingClientRect();
-      // المسافة من الحافة الأولى (بداية التمرير) ومن الحافة الثانية (النهاية)
-      const dStart = isH ? (r.right - startEdge) : (r.bottom - startEdge);
-      const dEnd = isH ? (endEdge - r.left) : (endEdge - r.top);
-
-      // كلما اقتربت البطاقة من الحافة، زاد التصغير والشفافية
-      let p = 1; // 1 = كامل الحجم، 0 = مختفٍ تماماً
-      if (dStart < MARGIN) p = Math.min(p, Math.max(0, dStart / MARGIN));
-      if (dEnd < MARGIN) p = Math.min(p, Math.max(0, dEnd / MARGIN));
-
-      if (p >= 0.999) {
-        if (it._edgeOn) {
-          it.style.transform = '';
-          it.style.opacity = '';
-          it._edgeOn = false;
-        }
-      } else {
-        it._edgeOn = true;
-        const scale = 0.72 + 0.28 * p; // أصغر حجم 72% عند الحافة
-        // لا نتعارض مع hover (translateY) إن وُجد
-        it.style.transform = `scale(${scale.toFixed(3)})`;
-        it.style.opacity = (0.35 + 0.65 * p).toFixed(3);
-      }
-    }
-  };
-
-  const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
-
-  el.addEventListener('scroll', schedule, { passive: true });
-  // عند تحميل/تغيير المحتوى: نعيد الحساب
-  const mo = new MutationObserver(schedule);
-  mo.observe(el, { childList: true });
-  // عند تغيّر حجم الحاوية
-  if ('ResizeObserver' in window) {
-    el._edgeRO = new ResizeObserver(schedule);
-    el._edgeRO.observe(el);
-  }
-  // أول حساب بعد الرسم
-  requestAnimationFrame(update);
-  setTimeout(update, 120);
-}
+function bindEdgeFade() { /* أُلغي تصغير الحواف لأنه كان يسبب ضبابية وتداخلاً بصرياً */ }
 
 // ===== [جديد] تمرير سلس بالماوس (wheel) + زر واحد للعودة للأول =====
-function bindWheelScroll(el, { axis = 'x', step = 1, topLabel = 'العودة للأول' } = {}) {
+function bindWheelScroll(el, { axis = 'x' } = {}) {
   if (!el) return;
-  if (el.dataset.wheelBound) {
-    // مُربوط مسبقاً: فقط نحدّث المحور ونعيد استخدام نفس الزر
-    if (el._wheelAxis && el._wheelAxis !== axis) {
-      el._wheelAxis = axis;
-      // أعد حساب حالة الزر
-      const max = axis === 'x' ? (el.scrollWidth - el.clientWidth) : (el.scrollHeight - el.clientHeight);
-      const cur = axis === 'x' ? el.scrollLeft : el.scrollTop;
-      if (el._scrollTopBtn) el._scrollTopBtn.classList.toggle('show', max > 0 && cur >= max - 4);
-      // [جديد] أعد ربط تأثير الحواف بالمحور الجديد
-      el.dataset.edgeFadeBound = '';
-      if (el._edgeRO) { try { el._edgeRO.disconnect(); } catch { } }
-      bindEdgeFade(el, axis);
-    }
-    return;
-  }
-  el.dataset.wheelBound = '1';
   el._wheelAxis = axis;
-
-  const isH = axis === 'x';
-  let raf = null, target = null;
-
-  // ===== زر واحد فقط لكل حاوية: لا يُنشأ إلا إذا لم يكن موجوداً =====
+  if (el.dataset.wheelBound) { if (el._updateScrollBtn) el._updateScrollBtn(); return; }
+  el.dataset.wheelBound = '1';
+  const isH = () => el._wheelAxis === 'x';
+  const maxPos = () => isH() ? Math.max(0, el.scrollWidth - el.clientWidth) : Math.max(0, el.scrollHeight - el.clientHeight);
+  const pos = () => isH() ? Math.abs(el.scrollLeft) : el.scrollTop;
+  const setPos = (v) => {
+    const next = Math.max(0, Math.min(maxPos(), v));
+    if (!isH()) { el.scrollTop = next; return; }
+    const rtl = getComputedStyle(el).direction === 'rtl';
+    el.scrollLeft = rtl ? -next : next;
+  };
   let btn = el._scrollTopBtn;
   if (!btn || !btn.isConnected) {
     btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'scroll-top';
-    btn.innerHTML = `${ico('arrowL')}<span>${esc(topLabel)}</span>`;
-    // نضعه بعد الحاوية مباشرة (داخل نفس الأب)
+    btn.innerHTML = `${ico('arrowL')}<span>العودة للبداية</span>`;
     el.insertAdjacentElement('afterend', btn);
     el._scrollTopBtn = btn;
   }
-
-  const maxScroll = () => isH ? (el.scrollWidth - el.clientWidth) : (el.scrollHeight - el.clientHeight);
-  const curScroll = () => isH ? el.scrollLeft : el.scrollTop;
-  const setScroll = (v) => { if (isH) el.scrollLeft = v; else el.scrollTop = v; };
-
-  const updateBtn = () => {
-    if (!el._scrollTopBtn) return;
-    const max = maxScroll();
-    const atEnd = max > 0 && curScroll() >= max - 4;
-    el._scrollTopBtn.classList.toggle('show', atEnd);
+  const updateBtn = () => btn.classList.toggle('show', pos() > 240);
+  el._updateScrollBtn = updateBtn;
+  btn.onclick = () => {
+    if (isH()) el.scrollTo({ left: 0, behavior: 'smooth' });
+    else el.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(updateBtn, 450);
   };
-
-  // wheel: حركة سلسة
   el.addEventListener('wheel', (e) => {
-    if (e.ctrlKey) return;
-    const delta = isH
-      ? (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY)
+    if (e.ctrlKey || matchMedia('(pointer:coarse)').matches) return;
+    const delta = isH()
+      ? (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0))
       : e.deltaY;
-    if (!delta) return;
-    const max = maxScroll();
-    if (max <= 0) return;
+    if (!delta || maxPos() <= 0) return;
+    const next = pos() + delta;
+    if ((delta < 0 && pos() <= 0) || (delta > 0 && pos() >= maxPos() - 1)) return;
     e.preventDefault();
-    if (target == null) target = curScroll();
-    target = Math.max(0, Math.min(max, target + delta * step));
-    if (raf) return;
-    const tick = () => {
-      raf = null;
-      const now = curScroll();
-      const diff = target - now;
-      if (Math.abs(diff) < 0.5) { setScroll(target); updateBtn(); return; }
-      const next = now + diff * 0.28;
-      setScroll(next);
-      updateBtn();
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
+    setPos(next);
+    updateBtn();
   }, { passive: false });
-
-  // سحب بالماوس (drag)
-  let drag = null;
+  let drag = null, dragged = false;
   el.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch') return;
-    const t = e.target.closest('a,button,input,select,textarea');
-    if (t) return;
-    drag = { x: e.clientX, y: e.clientY, s: curScroll() };
-    el.classList.add('dragging');
-    try { el.setPointerCapture(e.pointerId); } catch { }
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    if (e.target.closest('button,input,select,textarea')) return;
+    drag = { x: e.clientX, y: e.clientY, p: pos() };
+    dragged = false;
   });
   el.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    const d = isH ? (e.clientX - drag.x) : (e.clientY - drag.y);
-    setScroll(Math.max(0, Math.min(maxScroll(), drag.s - d)));
-    target = curScroll();
-    updateBtn();
+    const d = isH() ? (e.clientX - drag.x) : (e.clientY - drag.y);
+    if (Math.abs(d) > 6) { dragged = true; el.classList.add('dragging'); }
+    if (dragged) setPos(drag.p + (isH() ? d : -d));
   });
-  const endDrag = (e) => {
-    if (!drag) return;
-    drag = null;
-    el.classList.remove('dragging');
-    try { el.releasePointerCapture(e.pointerId); } catch { }
-  };
+  const endDrag = () => { drag = null; el.classList.remove('dragging'); setTimeout(() => { dragged = false; }, 0); };
   el.addEventListener('pointerup', endDrag);
   el.addEventListener('pointercancel', endDrag);
-  el.addEventListener('pointerleave', endDrag);
-
-  // scroll: تحديث الزر
-  el.addEventListener('scroll', () => { if (!raf) { target = null; updateBtn(); } }, { passive: true });
-
-  // ===== زر العودة للأول — يعمل فعلياً =====
-  if (el._scrollTopBtn) {
-    el._scrollTopBtn.onclick = () => {
-      target = null;
-      // نُلغي أي RAF جارٍ
-      if (raf) { cancelAnimationFrame(raf); raf = null; }
-      // scrollTo مباشرة (scroll-behavior:smooth على العنصر يضمن السلاسة)
-      try { el.scrollTo({ left: 0, top: 0, behavior: 'smooth' }); }
-      catch { setScroll(0); }
-      // تحديث الزر بعد انتهاء التمرير
-      setTimeout(updateBtn, 450);
-      updateBtn();
-    };
-  }
-
+  el.addEventListener('click', (e) => { if (dragged) { e.preventDefault(); e.stopPropagation(); } }, true);
+  el.addEventListener('scroll', updateBtn, { passive: true });
   updateBtn();
-  // [جديد] تشغيل تأثير التصغير/التلاشي عند الحواف
-  bindEdgeFade(el, axis);
 }
 
 // ===== [جديد] تأثير مغناطيسي لأزرار Style C (.btn-h) =====
@@ -1223,8 +1098,8 @@ function initMagneticButtons() {
   if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const STRENGTH = 0.28;   // نسبة حركة الزر من مسافة المؤشر
-  const MAX = 10;          // أقصى إزاحة بالبكسل
+  const STRENGTH = 0.18;   // نسبة حركة الزر من مسافة المؤشر
+  const MAX = 7;          // أقصى إزاحة بالبكسل
 
   const onMove = (e) => {
     const b = e.currentTarget;
@@ -1242,7 +1117,7 @@ function initMagneticButtons() {
 
   // نستخدم التقاط الأحداث (event delegation) ليعمل مع أي زر يُضاف لاحقاً
   document.addEventListener('pointermove', (e) => {
-    const b = e.target.closest && e.target.closest('.btn-h');
+    const b = e.target.closest && e.target.closest('.btn-p,.btn-h,.btn-pop,.layout-btn');
     if (!b) return;
     if (!b._magBound) {
       b._magBound = true;
@@ -1255,6 +1130,36 @@ function initMagneticButtons() {
     const ty = Math.max(-MAX, Math.min(MAX, dy));
     b.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px)`;
   }, { passive: true });
+}
+
+
+const LAYOUTS = [['grid','شبكة كبيرة'],['medium','متوسط'],['list','شرائط']];
+const layoutControlHTML = () => `<div class="layout-seg" role="group" aria-label="طريقة عرض الإعلانات">${LAYOUTS.map(([v,l]) => `<button type="button" data-layout-choice="${v}" class="${S.layout === v ? 'on' : ''}" aria-pressed="${S.layout === v}">${l}</button>`).join('')}</div>`;
+function setLayout(layout) {
+  S.layout = layout;
+  try { localStorage.setItem('mubashir:layout', layout); } catch { }
+  $$('[data-layout-choice]').forEach(b => {
+    const on = b.dataset.layoutChoice === layout;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  });
+  $$('[data-grid]').forEach(g => {
+    closeExpand(true);
+    g.classList.remove('list','medium','hscroll','vscroll');
+    if (layout === 'list') { g.classList.add('list','vscroll'); bindWheelScroll(g, { axis:'y' }); }
+    else if (layout === 'medium') { g.classList.add('medium','hscroll'); bindWheelScroll(g, { axis:'x' }); }
+    else { g.classList.add('hscroll'); bindWheelScroll(g, { axis:'x' }); }
+    const type = g.dataset.grid;
+    if (type && S.items[type]) g.innerHTML = S.items[type].slice(0,12).map(card).join('') || g.innerHTML;
+    reveal(g);
+  });
+  const res = $('#res');
+  if (res) {
+    res.classList.remove('list','medium');
+    if (layout !== 'grid') res.classList.add(layout);
+  }
+}
+function bindLayoutControls() {
+  $$('[data-layout-choice]').forEach(b => b.onclick = () => setLayout(b.dataset.layoutChoice));
 }
 
 // ===== العروض (index.html) =====
@@ -1278,13 +1183,13 @@ function viewHome() {
     <div class="pair"><span class="n">${ca.length}</span><div><b>سيارة معروضة</b><small>جديدة ومستعملة</small></div></div>
   </div></div></section>
   <section class="sec"><div class="wrap"><div class="sh"><div><h2>أحدث العقارات</h2></div><div class="sh-actions">
-      <button type="button" class="layout-btn" data-layout-btn="real_estate">${ico(ICON[S.layout])}<span>${LABEL[S.layout]}</span></button>
+      ${layoutControlHTML()}
       <a class="btn btn-o" href="#/real-estate">كل العقارات</a></div></div>
-    <div class="grid ${gridCls}" data-grid="real_estate" data-wheel="real_estate">${re.map(card).join('') || empty('لا توجد عقارات بعد', 'كن أول من يعرض عقاراً.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
+    <div class="grid ${gridCls}" data-grid="real_estate" data-wheel="real_estate">${re.slice(0,12).map(card).join('') || empty('لا توجد عقارات بعد', 'كن أول من يعرض عقاراً.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
   <section class="sec alt"><div class="wrap"><div class="sh"><div><h2>أحدث السيارات</h2></div><div class="sh-actions">
-      <button type="button" class="layout-btn" data-layout-btn="car">${ico(ICON[S.layout])}<span>${LABEL[S.layout]}</span></button>
+      ${layoutControlHTML()}
       <a class="btn btn-o" href="#/cars">كل السيارات</a></div></div>
-    <div class="grid ${gridCls}" data-grid="car" data-wheel="car">${ca.map(card).join('') || empty('لا توجد سيارات بعد', 'كن أول من يعرض سيارة.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
+    <div class="grid ${gridCls}" data-grid="car" data-wheel="car">${ca.slice(0,12).map(card).join('') || empty('لا توجد سيارات بعد', 'كن أول من يعرض سيارة.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
   <section class="sec"><div class="wrap"><div class="sh"><h2>كيف تعمل مباشر</h2></div><div class="steps">
     <div class="step">${ico('plus')}<h3>انشر إعلانك</h3><p>أضف الصور والسعر والمواصفات في دقائق، والنشر مجاني.</p></div>
     <div class="step">${ico('search')}<h3>ابحث وقارن</h3><p>فلترة بالسعر والمواصفات، وحفظ ما يعجبك في المفضلة.</p></div>
@@ -1293,31 +1198,7 @@ function viewHome() {
   let seg = 'real-estate';
   $$('[data-seg]').forEach(b => b.onclick = () => { seg = b.dataset.seg; $$('[data-seg]').forEach(x => x.classList.toggle('on', x === b)); });
   $('#heroForm').onsubmit = e => { e.preventDefault(); S.q = $('#hq').value.trim(); location.hash = '#/' + seg; };
-  // ===== [جديد] زر تبديل العرض: grid -> medium -> list -> grid =====
-  $$('[data-layout-btn]').forEach(btn => btn.onclick = () => {
-    S.layout = NEXT[S.layout] || 'grid';
-    try { localStorage.setItem('mubashir:layout', S.layout); } catch { }
-    $$('[data-grid]').forEach(g => {
-      closeExpand(true);
-      g.classList.remove('list', 'medium', 'hscroll', 'vscroll');
-      if (S.layout === 'list') {
-        // شرائط: تمرير عمودي سلس
-        g.classList.add('list', 'vscroll');
-        bindWheelScroll(g, { axis: 'y' });
-      } else if (S.layout === 'medium') {
-        // متوسط: شبكة أعمدة متوسطة + تمرير أفقي سلس (مع سحب)
-        g.classList.add('medium', 'hscroll');
-        bindWheelScroll(g, { axis: 'x' });
-      } else {
-        // شبكة كبيرة (الافتراضي): شبكة عادية مع تمرير أفقي اختياري
-        g.classList.add('hscroll');
-        bindWheelScroll(g, { axis: 'x' });
-      }
-    });
-    $$('[data-layout-btn]').forEach(b => {
-      b.innerHTML = `${ico(ICON[S.layout])}<span>${LABEL[S.layout]}</span>`;
-    });
-  });
+  bindLayoutControls();
   // ربط التمرير السلس بشريطي العقارات والسيارات (افتراضياً)
   $$('[data-wheel]').forEach(el => {
     if (S.layout === 'list') { el.classList.add('vscroll'); bindWheelScroll(el, { axis: 'y' }); }
@@ -1329,7 +1210,7 @@ function viewHome() {
       const k = el.dataset.rateAvg;
       if (S.ratings[k]) {
         const r = S.ratings[k];
-        el.innerHTML = `${starsDisplayHTML(r.avg, 'sm')}<b>${r.cnt ? r.avg : '—'}</b>${r.cnt ? `(${r.cnt})` : ''}`;
+        el.innerHTML = r.cnt ? `${starsDisplayHTML(r.avg, 'sm')}<b>${r.avg}</b>(${r.cnt})` : '<span class="no-rate">لا تقييمات بعد</span>';
       }
     });
   });
@@ -1370,24 +1251,28 @@ function viewBrowse(type) {
     <div class="f"><label>المدينة / المنطقة</label><input class="in" name="loc"></div>
     <div class="two"><div class="f"><label>السعر من</label><input class="in" type="number" min="0" name="pmin"></div><div class="f"><label>إلى</label><input class="in" type="number" min="0" name="pmax"></div></div>
     ${FILTERS[type]()}</form>
-  <div><div class="bar"><button class="btn btn-o ftog" id="ft">${ico('sliders')}الفلترة</button><span class="cnt" id="cnt"></span><button type="button" class="btn btn-o btn-s" id="shareSearch">${ico('share')}مشاركة البحث</button>
-    <select class="in" id="sort" aria-label="الترتيب"><option value="new">الأحدث</option><option value="low">الأرخص</option><option value="high">الأغلى</option></select></div>
-    <div class="grid vscroll" id="res" data-wheel="res"></div></div></div></div></div>`;
+  <div><div class="bar"><button type="button" class="btn btn-o ftog" id="ft" aria-expanded="false">${ico('sliders')}الفلترة</button><span class="cnt" id="cnt"></span><button type="button" class="btn btn-o btn-s" id="shareSearch">${ico('share')}مشاركة البحث</button>
+    ${layoutControlHTML()}<select class="in" id="sort" aria-label="الترتيب"><option value="new">الأحدث</option><option value="low">الأرخص</option><option value="high">الأغلى</option></select></div>
+    <div class="grid ${S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : ''}" id="res"></div></div></div></div></div>`;
   const ff = $('#ff');
   S.q = '';
-  let cur = [];
+  let cur = [], shown = 24;
   const chipsHTML = type === 'real_estate'
     ? `<div class="chips" id="chips"><button class="chip on" data-c="">الكل</button><button class="chip" data-c="sale">للبيع</button><button class="chip" data-c="rent">للإيجار</button><button class="chip" data-c="apartment">شقق</button><button class="chip" data-c="villa">فلل</button></div>`
     : `<div class="chips" id="chips"><button class="chip on" data-c="">الكل</button><button class="chip" data-c="new">جديدة</button><button class="chip" data-c="used">مستعملة</button><button class="chip" data-c="automatic">أوتوماتيك</button><button class="chip" data-c="manual">يدوي</button></div>`;
   $('#res').insertAdjacentHTML('beforebegin', chipsHTML);
   const render = () => {
-    $('#res').innerHTML = cur.length ? cur.map(card).join('') : empty('لا توجد نتائج مطابقة', 'جرّب تقليل الفلاتر أو تغيير كلمات البحث.', `<button class="btn btn-o" id="rs2">مسح الفلاتر</button>`);
+    const visible = cur.slice(0, shown);
+    $('#res').innerHTML = cur.length ? visible.map(card).join('') : empty('لا توجد نتائج مطابقة', 'جرّب تقليل الفلاتر أو تغيير كلمات البحث.', `<button class="btn btn-o" id="rs2">مسح الفلاتر</button>`);
     if ($('#rs2')) $('#rs2').onclick = reset;
-    // ===== [جديد] نربط التمرير السلس مع إعادة استخدام نفس الزر (بدون تكرار) =====
-    const box = $('#res');
-    // لا نصفّر dataset.wheelBound — bindWheelScroll تتكفل بإعادة الاستخدام
-    bindWheelScroll(box, { axis: 'y' });
-    reveal(box);
+    let more = $('#loadMore');
+    if (cur.length > shown) {
+      if (!more) { $('#res').insertAdjacentHTML('afterend', '<div class="load-more"><button type="button" class="btn btn-o" id="loadMore">عرض المزيد</button></div>'); more = $('#loadMore'); }
+      more.textContent = `عرض المزيد (${cur.length - shown} متبقي)`;
+      more.onclick = () => { shown += 24; render(); };
+      more.parentElement.hidden = false;
+    } else if (more) more.parentElement.hidden = true;
+    reveal($('#res'));
   };
   // ===== [جديد] الفلاتر محفوظة في الرابط =====
   const CHIP_KEYS = type === 'real_estate' ? ['deal_type', 'property_type'] : ['condition', 'transmission'];
@@ -1412,7 +1297,7 @@ function viewBrowse(type) {
   };
   const run = () => {
     const v = Object.fromEntries(new FormData(ff)); v.sort = $('#sort').value;
-    cur = applyFilters(type, v); $('#cnt').textContent = `${cur.length} نتيجة`;
+    cur = applyFilters(type, v); shown = 24; $('#cnt').textContent = `${cur.length} نتيجة`;
     syncChips(); writeURL(v); closeExpand(true); render();
   };
   const reset = () => { [...ff.elements].forEach(el => { if (el.name) el.value = ''; }); $('#sort').value = 'new'; run(); };
@@ -1430,7 +1315,7 @@ function viewBrowse(type) {
     const url = location.href;
     try { if (navigator.share) await navigator.share({ title: 'مباشر - ' + T.label, url }); else { await navigator.clipboard.writeText(url); toast('تم نسخ رابط البحث'); } } catch { }
   };
-  $('#ft').onclick = () => ff.classList.toggle('open'); readURL(); run();
+  $('#ft').onclick = () => { const open = ff.classList.toggle('open'); $('#ft').setAttribute('aria-expanded', open); }; bindLayoutControls(); readURL(); run();
 }
 
 // ===== إضافة إعلان =====
@@ -1438,7 +1323,7 @@ const field = (l, n, t = 'text', x = '', c = '') => `<div class="f ${c}"><label 
 const sel = (l, n, o) => `<div class="f"><label for="a_${n}">${l}</label><select class="in" id="a_${n}" name="${n}">${opts(o)}</select></div>`;
 async function viewAdd(edit) {
   if (!S.user) {
-    $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('سجّل دخولك لنشر إعلان', 'التسجيل مجاني ويستغرق دقيقة.', `<button class="btn btn-p" id="goLogin">تسجيل الدخول</button>`)}</div></div>`;
+    $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('سجّل دخولك لنشر إعلان', 'التسجيل مجاني ويستغرق دقيقة.', `<button class="btn btn-p" id="goLogin">تسجيل الدخول</button>`, 'user')}</div></div>`;
     $('#goLogin').onclick = () => openAuth('login', route); return;
   }
   if (S.suspended) { $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('حسابك موقوف', 'لا يمكنك النشر حالياً. راجع رسائل الإدارة في حسابك.', `<a class="btn btn-p" href="#/account">حسابي</a>`)}</div></div>`; return; }
@@ -1609,7 +1494,7 @@ const dstr = d => d ? String(d).slice(0, 10) : '';
 const dtstr = d => d ? String(d).slice(0, 16).replace('T', ' ') : '';
 const noteOf = (kind, id) => (A.notes.get(kind + ':' + id) || {}).note || '';
 const sellerOf = it => A.umap.get(it.seller_id) || {};
-const ACOL = { brand: '#0B5D57', hot: '#D9822B', pop: '#7C3AED', danger: '#C0392B', mut: '#9DB5B2' };
+const ACOL = { brand: '#075E54', hot: '#F06423', pop: '#075E54', danger: '#C0392B', mut: '#9DB5B2' };
 
 function adminIndex() {
   A.umap = new Map(A.users.map(u => [u.id, u]));
@@ -2329,13 +2214,14 @@ async function viewDetail() {
   <div class="dg"><div>
     <div class="gal"><div class="main" id="gm"${imgs[0] ? ' tabindex="0" role="button" aria-label="عرض الصورة بحجم كامل"' : ''}>${imgs[0] ? `<img id="gimg" src="${esc(imgs[0])}" alt="${esc(it.title)}" draggable="false">` : ico(T.icon, 'big')}${imgs.length > 1 ? `<button type="button" class="gnav next" data-gnav="1" aria-label="الصورة التالية">${ico('chevL')}</button><button type="button" class="gnav prev" data-gnav="-1" aria-label="الصورة السابقة">${ico('chevR')}</button><span class="gcount" id="gcount">1 / ${imgs.length}</span>` : ''}${imgs[0] ? `<span class="gzoom" aria-hidden="true">${ico('expand')}</span>` : ''}</div>
       ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<button class="${i ? '' : 'on'}" data-i="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}</div>
+    <div class="panel mobile-summary"><div class="big">${price(it)}</div><h1>${esc(it.title)}</h1><div class="loc">${ico('pin')}${esc(it.location)}</div>${sealBox}</div>
     <div class="panel" style="margin-top:16px"><h2>التفاصيل</h2><div class="sg">${rows.filter(r => r[2] != null && r[2] !== '').map(([i, l, v]) => `<div>${ico(i)}<span><small>${l}</small><b>${esc(v)}</b></span></div>`).join('')}</div></div>
     ${it.description ? `<div class="panel"><h2>الوصف</h2><p>${esc(it.description).replace(/\n/g, '<br>')}</p></div>` : ''}
     ${rateBox}</div>
-  <aside><div class="panel"><div class="big">${price(it)}</div><h1 style="font-size:1.3rem;margin:6px 0">${esc(it.title)}</h1>
+  <aside><div class="panel summary-panel"><div class="big">${price(it)}</div><h1 style="font-size:1.3rem;margin:6px 0">${esc(it.title)}</h1>
     <div class="loc">${ico('pin')}${esc(it.location)}</div><small style="color:var(--mut)">نُشر في ${when(it.created_at)} · ${it.views || 0} مشاهدة</small>
     ${sealBox}<div class="row" style="margin-top:16px"><button class="btn btn-o" data-cmp="${k}" id="dcmp" aria-pressed="false">${ico('cmp')}<span>قارن</span></button><button class="btn btn-o" data-fav="${k}" id="dfav" aria-pressed="${S.favs.has(k)}">${ico('heart')}<span>المفضلة</span></button><button class="btn btn-o" id="shr">${ico('share')}مشاركة</button></div></div>
-    <div class="panel" id="seller"><h2>التواصل مع البائع</h2>${isOwner ? `<p style="margin-bottom:12px">هذا إعلانك.</p><div class="row"><a class="btn btn-p" href="index.html#/edit/${type}/${it.id}">تعديل الإعلان</a><a class="btn btn-o" href="index.html#/account">حسابي</a></div>` : `<p style="color:var(--mut);margin-bottom:12px">سجّل دخولك لتظهر لك وسائل التواصل مع البائع.</p><button class="btn btn-p btn-w" id="showC">${ico('phone')}إظهار وسائل التواصل</button>`}</div></aside></div></div></div>`;
+    <div class="panel" id="seller"><h2>التواصل مع البائع</h2>${isOwner ? `<p style="margin-bottom:12px">هذا إعلانك.</p><div class="row"><a class="btn btn-p" href="index.html#/edit/${type}/${it.id}">تعديل الإعلان</a><a class="btn btn-o" href="index.html#/account">حسابي</a></div>` : `<p style="color:var(--mut);margin-bottom:12px">سجّل دخولك لتظهر لك وسائل التواصل مع البائع.</p><button class="btn btn-p btn-w" id="showC">${ico('phone')}إظهار وسائل التواصل</button>`}</div></aside></div></div>${isOwner ? '' : `<div class="mobile-contact"><div class="mc-price">${price(it)}</div><button type="button" class="btn btn-p" id="mobileContact">${ico('phone')}تواصل مع البائع</button></div>`}</div>`;
   initGallery(imgs, it.title);
   $('#dfav').classList.toggle('on', S.favs.has(k));
   $('#shr').onclick = async () => { try { if (navigator.share) await navigator.share({ title: it.title, url: location.href }); else { await navigator.clipboard.writeText(location.href); toast('تم نسخ الرابط'); } } catch { } };
@@ -2351,6 +2237,8 @@ async function viewDetail() {
     renderDetailRating(type, it.id);
   });
   if (isOwner) return;
+  const mc = $('#mobileContact');
+  if (mc) mc.onclick = () => { const b = $('#showC'); if (b) b.click(); else $('#seller').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('#showC').onclick = () => requireAuth(async () => {
     let s = { full_name: 'البائع', phone: '0000000000' };
     if (!DEMO) { const r = await sb.rpc('get_seller_contact', { p_seller_id: it.seller_id }); if (r.error) return toast(errMsg(r.error), true); s = (r.data && r.data[0]) || { full_name: 'البائع', phone: '' }; }
