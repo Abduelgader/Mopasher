@@ -149,6 +149,9 @@ function toast(msg, bad, duration = 3800) {
 
 // ===== موشن =====
 function reveal(scope = document) {
+  // بطاقات المساطر (أفقي/عمودي) تظهر فوراً: مراقب التقاطع داخل مسطرة
+  // الشرائط كان يترك آخر بطاقة فارغة أو مقصوصة عند نهاية التمرير.
+  $$('.hscroll .reveal:not(.in), .vscroll .reveal:not(.in)', scope).forEach(el => el.classList.add('in'));
   const els = $$('.reveal:not(.in)', scope);
   if (!els.length) return;
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -729,7 +732,6 @@ function chrome() {
       <a class="btn btn-h add-btn" href="${BASE}#/add" aria-label="أضف إعلانك">${ico('plus')}<span class="hide-m">أضف إعلانك</span></a>
       ${S.user ? `<a class="btn btn-o" href="${BASE}#/account">${ico('user')}<span class="hide-m">حسابي</span>${S.unread ? `<span class="bdg">${S.unread}</span>` : ''}</a><button class="btn btn-o logout-btn" id="logout" aria-label="تسجيل الخروج">${ico('out')}</button>`
         : `<button class="btn btn-o" id="loginBtn">دخول</button><button class="btn btn-p hide-m" id="regBtn">حساب جديد</button>`}
-      <button type="button" class="burger" id="burger" aria-label="القائمة" aria-expanded="false" aria-controls="nav">${ico('menu')}</button>
     </div></div></header>`;
   $('#bottom').innerHTML = `<footer class="foot"><div class="wrap"><a class="logo" href="index.html#/">${logo}مباشر</a>
     <nav><a href="${BASE}#/real-estate">عقارات</a><a href="${BASE}#/cars">سيارات</a><a href="${BASE}#/add">أضف إعلانك</a><a href="${BASE}#/privacy">السياسة والخصوصية</a></nav>
@@ -751,9 +753,6 @@ function chrome() {
     <button id="fab" type="button" aria-label="النزول إلى الأسفل">${ico('arrowL')}<span>الأسفل</span></button>
     <div class="modal" id="celebrate" role="dialog" aria-modal="true"><div class="cc"></div></div>
     <canvas id="confetti"></canvas>`;
-  const closeNav = () => { const nav = $('#nav'); if (!nav) return; nav.classList.remove('open'); $('#burger').setAttribute('aria-expanded', 'false'); $('#burger').innerHTML = ico('menu'); };
-  $('#burger').onclick = () => { const nav = $('#nav'), open = nav.classList.toggle('open'); $('#burger').setAttribute('aria-expanded', open); $('#burger').innerHTML = ico(open ? 'x' : 'menu'); };
-  $$('#nav a').forEach(a => a.addEventListener('click', closeNav));
   if ($('#loginBtn')) { $('#loginBtn').onclick = () => openAuth('login'); $('#regBtn').onclick = () => openAuth('register'); }
   const headerLogo = $('.top .logo');
   if (headerLogo) headerLogo.addEventListener('click', () => {
@@ -774,12 +773,11 @@ function chrome() {
   markNav(); renderCmpBar();
 }
 function markNav() {
-  const navEl = $('#nav'); if (navEl && navEl.classList.contains('open')) { navEl.classList.remove('open'); const b = $('#burger'); if (b) { b.setAttribute('aria-expanded', 'false'); b.innerHTML = ico('menu'); } }
   const h = location.hash || '#/';
   $$('[data-nav]').forEach(a => a.classList.toggle('on', IS_HOME && h.startsWith('#/' + a.dataset.nav)));
   $$('[data-app-nav]').forEach(a => {
     const k = a.dataset.appNav;
-    const on = IS_HOME && (k === 'home' ? (h === '#/' || h === '#' || h === '') : k === 'favs' ? h.startsWith('#/account/favs') : k === 'account' ? (h.startsWith('#/account') && !h.startsWith('#/account/favs')) : h.startsWith('#/' + k));
+    const on = IS_HOME && (k === 'home' ? (h === '#/' || h === '#' || h === '') : k === 'favs' ? h.startsWith('#/account/favs') : k === 'account' ? (h.startsWith('#/messages') || (h.startsWith('#/account') && !h.startsWith('#/account/favs'))) : h.startsWith('#/' + k));
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -835,8 +833,13 @@ function readAuthReturn() {
   const accessToken = h.get('access_token');
   const refreshToken = h.get('refresh_token');
   const authTypes = ['signup', 'recovery', 'invite', 'magiclink', 'email_change'];
-  if (!authTypes.includes(type) && !error) return null;
-  return { type, error, code, accessToken, refreshToken };
+  // روابط PKCE ترجع بـ code فقط دون type؛ نعرف نوعها من الطلب الذي بدأناه هنا
+  // (مهم خصوصاً داخل التطبيق حيث يفتح رابط الاستعادة التطبيق مباشرة).
+  let pending = null;
+  try { pending = sessionStorage.getItem('mubashir:pendingAuthType'); } catch { }
+  const finalType = authTypes.includes(type) ? type : (authTypes.includes(pending) && (code || accessToken) ? pending : null);
+  if (!finalType && !error) return null;
+  return { type: finalType, error, code, accessToken, refreshToken };
 }
 function cleanAuthReturnUrl() {
   try { history.replaceState(null, '', location.pathname + '#/'); } catch { }
@@ -884,6 +887,7 @@ async function handleAuthReturn(ret, refresh) {
     } catch { }
   }
   if (session) await refresh();
+  try { sessionStorage.removeItem('mubashir:pendingAuthType'); } catch { }
   cleanAuthReturnUrl();
   if (ret.error && !session) {
     toast('تعذّر إكمال رابط البريد: قد يكون منتهياً أو مستخدماً من قبل. اطلب رابطاً جديداً وحاول مرة أخرى.', true, 12000);
@@ -1029,10 +1033,12 @@ document.addEventListener('submit', async e => {
       if (!$('#termsAgree')?.checked) throw new Error('لازم توافق على سياسة الاستخدام والخصوصية أولاً قبل إنشاء الحساب');
       if (v('pw') !== v('pw2')) throw new Error('كلمتا المرور غير متطابقتين، اكتبهما بنفس الشكل في الخانتين');
       const phone = phoneValue('ph'); if (!phone) throw new Error('رقم الهاتف غير صالح، اختر مفتاح الدولة واكتب الرقم بدون الصفر الأول');
+      try { sessionStorage.setItem('mubashir:pendingAuthType', 'signup'); } catch { }
       const { data, error } = await sb.auth.signUp({ email: v('em'), password: v('pw'), options: { emailRedirectTo: authRedirectUrl(), data: { full_name: v('fn'), phone }, ...captchaOptions() } }); if (error) throw error;
       if (!data.session) showAuthNotice('راجع بريدك لتفعيل الحساب', 'تم استلام طلب إنشاء الحساب. أرسلنا رابط تفعيل إلى بريدك الإلكتروني؛ افتح الرسالة واضغط رابط التفعيل، ثم سجّل دخولك. إذا لم تجد الرسالة، راجع مجلد Spam. وإذا كان لديك حساب بنفس البريد من قبل، سجّل دخولك أو استعد كلمة المرور.', 'تسجيل الدخول', () => openAuth('login'));
       else { closeAuth(); toast('تم إنشاء حسابك وتسجيل دخولك بنجاح', false, 8000); if (afterAuth) afterAuth(); }
     } else {
+      try { sessionStorage.setItem('mubashir:pendingAuthType', 'recovery'); } catch { }
       const { error } = await sb.auth.resetPasswordForEmail(v('em'), { redirectTo: authRedirectUrl(), ...captchaOptions() }); if (error) throw error;
       showAuthNotice('راجع بريدك لاستعادة كلمة المرور', 'إذا كان هذا البريد مسجلاً في مباشر، أرسلنا إليه رابطاً آمناً لتعيين كلمة مرور جديدة. افتح الرسالة واضغط الرابط، وإذا لم تجدها راجع مجلد Spam.', 'فهمت');
     }
@@ -1210,7 +1216,11 @@ function initCardSlideshows() {
     }), { threshold: [.65] });
     const observe = () => $$('.card').forEach(c => { if (!c._slideObserved) { c._slideObserved = true; io.observe(c); } });
     observe();
-    new MutationObserver(observe).observe(document.body, { childList: true, subtree: true });
+    let observeQueued = false;
+    new MutationObserver(() => {
+      if (observeQueued) return; observeQueued = true;
+      requestAnimationFrame(() => { observeQueued = false; observe(); });
+    }).observe(document.body, { childList: true, subtree: true });
     setInterval(() => {
       if (document.hidden || S.expanded) return;
       const cards = [...visible].filter(c => c.isConnected && $$('.card-slide', c).length > 1);
@@ -2076,19 +2086,21 @@ async function viewAccount(initialTab = 'mine') {
     <button type="button" data-tab="support" class="${tab === 'support' ? 'on' : ''}">${ico('shield')}<span>الدعم الفني</span></button>
   </nav>`;
   const draw = async () => {
-    $('#view').innerHTML = `<div class="page account-page"><div class="wrap">
+    if (tab === 'inbox') {
+      $('#view').innerHTML = `<div class="messages-page"><main class="messages-main" id="tb">${skeleton(1)}</main></div>`;
+    } else $('#view').innerHTML = `<div class="page account-page"><div class="wrap">
       <section class="account-hero">
         <div class="account-person"><span class="account-avatar" aria-hidden="true">${esc(initials)}</span>
           <div><small>حسابي في مباشر</small><h1>${esc(displayName)}</h1><p dir="ltr">${esc(S.user.email || '')}</p></div>
         </div>
         <div class="account-hero-actions">
-          ${S.admin ? '<span class="account-chip">إدارة</span>' : ''}${S.suspended ? '<span class="account-chip bad">الحساب موقوف</span>' : '<span class="account-chip ok">الحساب نشط</span>'}
+          ${S.admin ? '<a class="account-chip" href="#/admin">لوحة التحكم</a>' : ''}${S.suspended ? '<span class="account-chip bad">الحساب موقوف</span>' : '<span class="account-chip ok">الحساب نشط</span>'}
           <a class="btn btn-h" href="#/add">${ico('plus')}أضف إعلانك</a>
         </div>
       </section>
       <div class="account-shell">${tabs()}<main class="account-main" id="tb">${skeleton(1)}</main></div>
     </div></div>`;
-    $$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
+    $$('[data-tab]').forEach(b => b.onclick = () => { if (b.dataset.tab === 'inbox') { location.hash = '#/messages'; return; } tab = b.dataset.tab; draw(); });
     const tb = $('#tb');
     try {
       if (tab === 'mine') {
@@ -2297,6 +2309,7 @@ async function viewAccount(initialTab = 'mine') {
           tb.innerHTML = `<div class="chat-shell" id="chatShell">
             <aside class="chat-list" aria-label="المحادثات">
               <header><div><h2>الرسائل</h2><p>${conversations.length} محادثة</p></div><span>${ico('msg')}</span></header>
+              <div class="chat-search"><label class="sr" for="chatSearch">ابحث في المحادثات</label><input id="chatSearch" type="search" placeholder="ابحث في المحادثات…" autocomplete="off"></div>
               <div class="chat-list-scroll">${conversations.map(c=>{
                 const last=c.messages[c.messages.length-1], unread=unreadOf(c);
                 return `<button type="button" class="chat-person ${c.key===active.key?'on':''}" data-chat="${esc(c.key)}">
@@ -2314,8 +2327,7 @@ async function viewAccount(initialTab = 'mine') {
                 ${active.profile?.phone ? `<span class="chat-contact"><a href="tel:${esc(phoneTel(active.profile.phone))}" aria-label="اتصال">${ico('phone')}</a><a target="_blank" rel="noopener" href="https://wa.me/${esc(phoneWa(active.profile.phone))}" aria-label="واتساب">${ico('chat')}</a></span>` : ''}
               </header>
               <div class="chat-messages" id="chatMessages">
-                <div class="chat-day">${esc(when(active.messages[0].created_at))}</div>
-                ${active.messages.map(bubble).join('')}
+                ${active.messages.map((m,i)=>{const d=new Date(m.created_at).toDateString();const pd=i?new Date(active.messages[i-1].created_at).toDateString():'';return (d!==pd?`<div class="chat-day">${esc(when(m.created_at))}</div>`:'')+bubble(m);}).join('')}
               </div>
               <form class="chat-composer" id="chatComposer">
                 <label class="sr" for="chatText">اكتب رسالة</label>
@@ -2328,6 +2340,8 @@ async function viewAccount(initialTab = 'mine') {
           messagesBox.scrollTop=messagesBox.scrollHeight;
           $$('[data-chat]',tb).forEach(b=>b.onclick=()=>{activeKey=b.dataset.chat;renderChat().then(()=>$('#chatShell')?.classList.add('show-thread'));});
           $('#chatBack').onclick=()=>shell.classList.remove('show-thread');
+          const cs=$('#chatSearch'); if(cs) cs.oninput=()=>{const q=cs.value.trim();$$('[data-chat]',tb).forEach(b=>{b.style.display=!q||b.textContent.includes(q)?'':'none';});};
+          const cta=$('#chatText'); if(cta){const grow=()=>{cta.style.height='auto';cta.style.height=Math.min(cta.scrollHeight,120)+'px';};cta.oninput=grow;cta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chatComposer').requestSubmit();}};}
           $('#chatComposer').onsubmit=async e=>{
             e.preventDefault();
             if (S.suspended) return toast('حسابك موقوف ولا يمكنك إرسال الرسائل', true);
@@ -2366,7 +2380,7 @@ function route() {
   if (!IS_HOME) return;
   const h = (location.hash || '#/').replace('#/', '').split('?')[0]; markNav(); scrollTo({ top: 0, left: 0, behavior: 'auto' });
   closeExpand(true);
-  const done = () => h === 'real-estate' ? viewBrowse('real_estate') : h === 'cars' ? viewBrowse('car') : h === 'add' ? viewAdd() : h.startsWith('edit/') ? viewAdd({ type: h.split('/')[1] === 'car' ? 'car' : 'real_estate', id: h.split('/')[2] }) : h === 'compare' ? viewCompare() : h === 'admin' ? viewAdmin() : h === 'account' ? viewAccount() : h === 'account/favs' ? viewAccount('favs') : (h === 'privacy' || h === 'terms') ? viewPrivacy() : viewHome();
+  const done = () => h === 'real-estate' ? viewBrowse('real_estate') : h === 'cars' ? viewBrowse('car') : h === 'add' ? viewAdd() : h.startsWith('edit/') ? viewAdd({ type: h.split('/')[1] === 'car' ? 'car' : 'real_estate', id: h.split('/')[2] }) : h === 'compare' ? viewCompare() : h === 'admin' ? viewAdmin() : h === 'account' ? viewAccount() : h === 'account/favs' ? viewAccount('favs') : (h === 'messages' || h === 'account/inbox') ? viewAccount('inbox') : (h === 'privacy' || h === 'terms') ? viewPrivacy() : viewHome();
   done(); initUI(); reveal(); renderCmpBar();
 }
 
@@ -3253,6 +3267,7 @@ function hideLoader() {
 setTimeout(hideLoader, 2800);
 
 // ===== التشغيل =====
+let initDone = false;
 (async function init() {
   const authReturn = readAuthReturn();
   let passwordRecoveryEvent = false;
@@ -3270,7 +3285,13 @@ setTimeout(hideLoader, 2800);
   };
   if (!DEMO) {
     sb.auth.onAuthStateChange((ev, session) => {
-      if (ev === 'PASSWORD_RECOVERY') { passwordRecoveryEvent = true; return; }
+      if (ev === 'PASSWORD_RECOVERY') {
+        passwordRecoveryEvent = true;
+        // لو وصل الحدث بعد انتهاء التهيئة (رابط فتح التطبيق وهو يعمل)
+        // نفتح شاشة تعيين كلمة المرور الجديدة مباشرة.
+        if (initDone && session) { cleanAuthReturnUrl(); openRecoveryPassword(); }
+        return;
+      }
       if (ev !== 'SIGNED_IN' && ev !== 'SIGNED_OUT') return;
       if ((session?.user?.id || null) === (S.user?.id || null)) return;
       setTimeout(async () => {
@@ -3296,6 +3317,13 @@ setTimeout(hideLoader, 2800);
   } else { await viewDetail(); hideLoader(); }
 
   await handleAuthReturn(authReturn || (passwordRecoveryEvent ? { type: 'recovery' } : null), refresh);
+  initDone = true;
+  // داخل التطبيق قد يصل رابط التأكيد/الاستعادة بتغيير الـ hash فقط دون
+  // إعادة تحميل الصفحة؛ نعالجه فوراً بدل انتظار إعادة فتح.
+  addEventListener('hashchange', () => {
+    const ret = readAuthReturn();
+    if (ret) handleAuthReturn(ret, refresh);
+  });
 
   try {
     const id = sessionStorage.getItem('mubashir:justPublished');
