@@ -5359,3 +5359,125 @@ img,svg,video{max-width:100%}
   .chat-bubble{max-width:84%}
   .bar .cnt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* ===== v29: language (ar/en), settings in account, dark mode, font size, reduced motion ===== */
+html[data-font="s"]{font-size:14.5px}
+html[data-font="l"]{font-size:17.5px}
+html.reduce-motion *,html.reduce-motion *::before,html.reduce-motion *::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important;scroll-behavior:auto!important}
+.lang-btn{font-weight:800;letter-spacing:.02em}
+.settings-card{display:grid;gap:18px}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.set-row>div{min-width:0}
+.set-row b{display:block;color:var(--ink)}
+.set-row small{display:block;color:var(--mut);line-height:1.6}
+.set-seg{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.set-seg button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.set-seg button.on{background:var(--grad-brand);color:#FFF8EC;border-color:transparent}
+.set-switch{position:relative;width:56px;height:32px;flex:0 0 auto;border:0;border-radius:999px;background:#C9D6D1;cursor:pointer;transition:background .2s}
+.set-switch::after{content:"";position:absolute;top:4px;inset-inline-start:4px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);transition:transform .2s}
+.set-switch.on{background:var(--brand-2)}
+.set-switch.on::after{transform:translateX(-24px)}
+html[dir="ltr"] .set-switch.on::after{transform:translateX(24px)}
+.set-cache-size{font-weight:800;color:var(--brand-d);white-space:nowrap}
+@media (max-width:640px){.set-row{flex-direction:column;align-items:stretch}.set-seg{justify-content:flex-start}}
+/* LTR adjustments */
+html[dir="ltr"] body{direction:ltr;text-align:left}
+html[dir="ltr"] .account-tabs button{text-align:left}
+html[dir="ltr"] input,html[dir="ltr"] select,html[dir="ltr"] textarea{text-align:left}
+/* Dark mode */
+html[data-theme="dark"]{
+  --bg:#0B1715;--surface:#122420;--ink:#F2EFE6;--mut:#A9BDB6;--line:#24423B;
+  --brand:#0E7A6B;--brand-d:#BFE3D9;--brand-2:#12A18C;--brand-t:#17332D;
+  --hot-t:#3A2115;--pop-t:#17332D;
+  --sh:0 1px 2px rgba(0,0,0,.3),0 12px 32px -18px rgba(0,0,0,.7);
+  --sh-lg:0 28px 60px -28px rgba(0,0,0,.8);
+}
+html[data-theme="dark"] body{background:radial-gradient(900px 420px at 85% -120px,rgba(18,161,140,.14),transparent 60%),var(--bg);color:var(--ink)}
+html[data-theme="dark"] .box,html[data-theme="dark"] .card,html[data-theme="dark"] .panel,html[data-theme="dark"] .mc,
+html[data-theme="dark"] .empty,html[data-theme="dark"] .li,html[data-theme="dark"] .account-tabs,
+html[data-theme="dark"] .account-hero,html[data-theme="dark"] .profile-card,html[data-theme="dark"] .step,
+html[data-theme="dark"] .chat-list,html[data-theme="dark"] .chat-shell,html[data-theme="dark"] .cmp,
+html[data-theme="dark"] .expand-panel,html[data-theme="dark"] .rate-box,html[data-theme="dark"] .auth-mc{
+  background:var(--surface)!important;color:var(--ink);border-color:var(--line)}
+html[data-theme="dark"] .in,html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{
+  background:#0E1E1A!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .btn-o{background:var(--surface);color:var(--ink);border-color:var(--line)}
+html[data-theme="dark"] .btn-o:hover{background:#18302A;color:#fff}
+html[data-theme="dark"] .top .btn-o{background:rgba(255,248,236,.13);color:#FFF8EC}
+html[data-theme="dark"] .app-tabbar{background:rgba(13,28,24,.96)!important;border-color:var(--line)!important;color:var(--mut)}
+html[data-theme="dark"] .chat-thread{background-color:#0E1E1A;background-image:radial-gradient(rgba(18,161,140,.16) 1px,transparent 1.3px)}
+html[data-theme="dark"] .chat-search,html[data-theme="dark"] .chat-composer{background:#122420}
+html[data-theme="dark"] .chat-search input{background:#0E1E1A}
+html[data-theme="dark"] .chat-bubble{background:#1B332C;color:var(--ink)}
+html[data-theme="dark"] .chat-day{background:#2A2413;color:#F2D492}
+html[data-theme="dark"] table th,html[data-theme="dark"] table td{border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .sk{background:linear-gradient(100deg,#122420 40%,#1B332C 50%,#122420 60%)}
+html[data-theme="dark"] .set-seg button{background:#0E1E1A}
+html[data-theme="dark"] .set-seg button.on{background:var(--grad-brand);color:#FFF8EC}
+
+/* Top bar fix: login/account always visible, smaller buttons, no overlap */
+.top .acts .btn{flex:0 0 auto}
+.top .account-btn .ic,.top .logout-btn .ic{flex:0 0 auto}
+@media (max-width:900px){
+  .top .wrap{gap:6px}
+  .top .logo{font-size:1.05rem;gap:6px}
+  .top .acts{gap:5px}
+  .top .acts .btn{min-height:36px;height:36px;padding:6px 9px;font-size:.78rem}
+  .top .acts .add-btn,.top .acts .logout-btn,.top .acts .account-btn{width:36px;padding:0;justify-content:center}
+  .top .acts .lang-btn{padding:6px 8px;font-size:.74rem}
+  .top .acts .reg-btn{padding:6px 8px}
+}
+@media (max-width:380px){
+  .top .logo{font-size:.98rem}
+  .top .acts .btn{font-size:.74rem;padding:6px 7px}
+}
+
+/* ===== v30 FINAL: sold/rented strip = ONE complete card, never split =====
+   Root cause of the split look: accumulated strip layers let the text
+   column (.cb--list) size to its longest nowrap content (closed-line +
+   price), so on narrow phones it could overflow/wrap below the photo,
+   leaving an image-only band and a clipped text band. Force one row. */
+.grid.list{grid-template-columns:minmax(0,1fr)!important}
+.grid.list .card.card--list{
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  align-items:stretch!important;width:100%!important;max-width:100%!important;
+  min-height:132px!important;height:auto!important;overflow:hidden!important;
+}
+.grid.list .card--list>.thumb{
+  flex:0 0 252px!important;width:252px!important;max-width:252px!important;min-width:0!important;
+  align-self:stretch!important;min-height:132px!important;height:auto!important;
+}
+.grid.list .card--list>.cb.cb--list{
+  flex:1 1 0!important;min-width:0!important;width:auto!important;max-width:none!important;
+  align-self:stretch!important;display:flex!important;flex-direction:column!important;
+  justify-content:space-between!important;overflow:hidden!important;opacity:1!important;
+}
+.grid.list .card--list.is-closed>.cb.cb--list{opacity:.94!important}
+.grid.list .card--list .list-top,.grid.list .card--list .list-middle,.grid.list .card--list .list-bottom{
+  min-width:0!important;max-width:100%!important;
+}
+.grid.list .card--list .list-title,.grid.list .card--list .list-middle .loc,.grid.list .card--list .list-specs{
+  display:flex!important;min-width:0!important;max-width:100%!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  opacity:1!important;visibility:visible!important;
+}
+.grid.list .card--list .list-title{display:block!important}
+.grid.list .card--list .list-bottom{
+  display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:6px!important;
+}
+.grid.list .card--list .list-bottom .price{flex:0 1 auto!important;min-width:0!important;opacity:1!important;visibility:visible!important}
+.grid.list .card--list .list-meta{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important}
+.grid.list .card--list .closed-line{flex:0 1 auto!important;min-width:0!important;max-width:100%!important;overflow:hidden!important}
+.grid.list .card--list .closed-line span{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+@media (max-width:900px){
+  .grid.list .card.card--list{min-height:108px!important}
+  .grid.list .card--list>.thumb{flex-basis:108px!important;width:108px!important;max-width:108px!important;min-height:108px!important}
+}
+@media (max-width:360px){
+  .grid.list .card.card--list{min-height:104px!important}
+  .grid.list .card--list>.thumb{flex-basis:96px!important;width:96px!important;max-width:96px!important;min-height:104px!important}
+}
+
+/* v31: camera/gallery source buttons */
+.photo-src{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.photo-src .btn{cursor:pointer}
