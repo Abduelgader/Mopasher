@@ -6259,3 +6259,34 @@ html[data-theme="dark"] body > .filters-backdrop{background:rgba(0,0,0,.62)!impo
   html[data-theme="dark"] body > .filters.open{background:#1B1E23!important;color:#F2EFE6!important;border-color:#2C3036!important}
   body > .filters:not(.open){display:none!important}
 }
+
+/* v42: hero search field sits INSIDE its frame, smooth rectangular
+   edges matching the frame. Root cause: the v36 dark-input rule
+   painted .sbox input its own #1B1E23 rectangle (vs the #17191C
+   frame, #22262C on focus) with square corners, so a sharp-edged
+   box showed inside/past the pill frame. The field is now fully
+   transparent in both themes (the frame provides the background),
+   clipped by the frame, with pill-smooth corners of its own so
+   autofill/focus paint can never show a sharp rectangle. */
+.sbox{overflow:hidden;align-items:stretch}
+.sbox input,.hero .sbox input{
+  background:transparent!important;background-image:none!important;
+  border:0!important;border-radius:999px!important;box-shadow:none!important;
+  box-sizing:border-box;min-width:0;align-self:stretch}
+.sbox input:focus,.hero .sbox input:focus{
+  background:transparent!important;box-shadow:none!important;outline:0}
+html[data-theme="dark"] .sbox input,html[data-theme="dark"] .hero .sbox input,
+html[data-theme="dark"] .sbox input:focus,html[data-theme="dark"] .hero .sbox input:focus{
+  background:transparent!important;background-image:none!important;
+  border:0!important;box-shadow:none!important;color:#F2EFE6!important;
+  -webkit-text-fill-color:#F2EFE6!important}
+.sbox input:-webkit-autofill,.sbox input:-webkit-autofill:hover,
+.sbox input:-webkit-autofill:focus,.sbox input:-webkit-autofill:active{
+  border-radius:999px!important}
+html[data-theme="dark"] .sbox input:-webkit-autofill,
+html[data-theme="dark"] .sbox input:-webkit-autofill:hover,
+html[data-theme="dark"] .sbox input:-webkit-autofill:focus,
+html[data-theme="dark"] .sbox input:-webkit-autofill:active{
+  -webkit-box-shadow:0 0 0 1000px #17191C inset!important;
+  box-shadow:0 0 0 1000px #17191C inset!important;border-radius:999px!important}
+.sbox .btn{flex:none;align-self:center}
