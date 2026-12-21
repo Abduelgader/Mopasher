@@ -86,30 +86,39 @@ function normPhone(raw) {
 }
 const phoneTel = raw => normPhone(raw) || String(raw || '').trim();
 const phoneWa = raw => (normPhone(raw) || String(raw || '')).replace(/\D/g, '');
-const PHONE_COUNTRIES = [
-  ['249','السودان'],['966','السعودية'],['971','الإمارات'],['974','قطر'],['965','الكويت'],
-  ['973','البحرين'],['968','عُمان'],['20','مصر'],['218','ليبيا'],['251','إثيوبيا'],
-  ['211','جنوب السودان'],['235','تشاد'],['44','بريطانيا'],['1','أمريكا / كندا']
-];
+// مفاتيح كل دول العالم (ISO + مفتاح الاتصال)، الاسم بالعربية من المتصفح
+const PHONE_COUNTRIES = (() => {
+  const raw = 'AF93 AL355 DZ213 AS1684 AD376 AO244 AI1264 AQ672 AG1268 AR54 AM374 AW297 AU61 AT43 AZ994 BS1242 BH973 BD880 BB1246 BY375 BE32 BZ501 BJ229 BM1441 BT975 BO591 BQ599 BA387 BW267 BR55 IO246 BN673 BG359 BF226 BI257 KH855 CM237 CA1 CV238 KY1345 CF236 TD235 CL56 CN86 CX61 CC61 CO57 KM269 CG242 CD243 CK682 CR506 CI225 HR385 CU53 CW599 CY357 CZ420 DK45 DJ253 DM1767 DO1809 EC593 EG20 SV503 GQ240 ER291 EE372 SZ268 ET251 FK500 FO298 FJ679 FI358 FR33 GF594 PF689 GA241 GM220 GE995 DE49 GH233 GI350 GR30 GL299 GD1473 GP590 GU1671 GT502 GN224 GW245 GY592 HT509 HN504 HK852 HU36 IS354 IN91 ID62 IR98 IQ964 IE353 IM44 IL972 IT39 JM1876 JP81 JE44 JO962 KZ7 KE254 KI686 KP850 KR82 KW965 KG996 LA856 LV371 LB961 LS266 LR231 LY218 LI423 LT370 LU352 MO853 MG261 MW265 MY60 MV960 ML223 MT356 MH692 MQ596 MR222 MU230 YT262 MX52 FM691 MD373 MC377 MN976 ME382 MS1664 MA212 MZ258 MM95 NA264 NR674 NP977 NL31 NC687 NZ64 NI505 NE227 NG234 NU683 NF672 MK389 MP1670 NO47 OM968 PK92 PW680 PS970 PA507 PG675 PY595 PE51 PH63 PL48 PT351 PR1787 QA974 RE262 RO40 RU7 RW250 BL590 SH290 KN1869 LC1758 MF590 PM508 VC1784 WS685 SM378 ST239 SA966 SN221 RS381 SC248 SL232 SG65 SX1721 SK421 SI386 SB677 SO252 ZA27 SS211 ES34 LK94 SD249 SR597 SJ47 SE46 CH41 SY963 TW886 TJ992 TZ255 TH66 TL670 TG228 TK690 TO676 TT1868 TN216 TR90 TM993 TC1649 TV688 UG256 UA380 AE971 GB44 US1 UY598 UZ998 VU678 VA379 VE58 VN84 VG1284 VI1340 WF681 EH212 YE967 ZM260 ZW263 AX358 GG44 XK383'.split(' ').map(s => [s.slice(2), s.slice(0, 2)]);
+  let names = null;
+  try { names = new Intl.DisplayNames(['ar'], { type: 'region' }); } catch (e) {}
+  const list = raw.map(([code, iso]) => ({ code, iso, name: (names && names.of(iso)) || iso }));
+  const sd = list.find(c => c.iso === 'SD');
+  const rest = list.filter(c => c.iso !== 'SD').sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  return [sd, ...rest];
+})();
+const PHONE_DEFAULT_ISO = { '1': 'US', '7': 'RU', '44': 'GB', '61': 'AU', '47': 'NO', '358': 'FI', '212': 'MA', '590': 'GP', '599': 'CW' };
 function splitPhone(raw) {
   const full = normPhone(raw);
-  if (!full) return { code: '249', local: String(raw || '').replace(/^0/, '') };
+  if (!full) return { code: '249', iso: 'SD', value: '249|SD', local: String(raw || '').replace(/^0/, '') };
   const digits = full.slice(1);
-  const hit = [...PHONE_COUNTRIES].sort((a,b)=>b[0].length-a[0].length).find(([code])=>digits.startsWith(code));
-  return hit ? { code: hit[0], local: digits.slice(hit[0].length) } : { code: '249', local: digits };
+  const codes = [...new Set(PHONE_COUNTRIES.map(c => c.code))].sort((a, b) => b.length - a.length);
+  const code = codes.find(c => digits.startsWith(c));
+  if (!code) return { code: '249', iso: 'SD', value: '249|SD', local: digits };
+  const iso = PHONE_DEFAULT_ISO[code] || (PHONE_COUNTRIES.find(c => c.code === code) || {}).iso || 'SD';
+  return { code, iso, value: code + '|' + iso, local: digits.slice(code.length) };
 }
 function phoneFieldHTML(id, value = '', label = 'رقم الهاتف') {
   const p = splitPhone(value);
   return `<div class="f phone-field"><label for="${id}">${label}</label>
     <div class="phone-row" dir="ltr">
-      <select class="in phone-code" id="${id}Code" aria-label="مفتاح الدولة">${PHONE_COUNTRIES.map(([code,name])=>`<option value="${code}" ${code===p.code?'selected':''}>+${code} ${name}</option>`).join('')}</select>
+      <select class="in phone-code" id="${id}Code" aria-label="مفتاح الدولة">${PHONE_COUNTRIES.map(c=>`<option value="${c.code}|${c.iso}" ${c.iso===p.iso?'selected':''}>+${c.code} ${c.name}</option>`).join('')}</select>
       <input class="in phone-local" id="${id}" type="tel" inputmode="tel" required autocomplete="tel-national" dir="ltr" placeholder="912345678" value="${esc(p.local)}">
     </div><small class="field-hint">اختر مفتاح الدولة ثم اكتب الرقم بدون الصفر الأول.</small></div>`;
 }
 function phoneValue(id) {
   const raw = ($('#' + id)?.value || '').trim();
   if (/^\+|^00/.test(raw.replace(/[\s\-().]/g,''))) return normPhone(raw);
-  const code = $('#' + id + 'Code')?.value || '249';
+  const code = (($('#' + id + 'Code')?.value || '249|SD').split('|')[0]);
   const local = raw.replace(/[^\d]/g,'').replace(/^0+/,'');
   return local ? normPhone('+' + code + local) : null;
 }
@@ -722,7 +731,7 @@ function chrome() {
       <button type="button" class="burger" id="burger" aria-label="القائمة" aria-expanded="false" aria-controls="nav">${ico('menu')}</button>
     </div></div></header>`;
   $('#bottom').innerHTML = `<footer class="foot"><div class="wrap"><a class="logo" href="index.html#/">${logo}مباشر</a>
-    <nav><a href="${BASE}#/real-estate">عقارات</a><a href="${BASE}#/cars">سيارات</a><a href="${BASE}#/add">أضف إعلانك</a><a href="${BASE}#/privacy">الخصوصية</a></nav>
+    <nav><a href="${BASE}#/real-estate">عقارات</a><a href="${BASE}#/cars">سيارات</a><a href="${BASE}#/add">أضف إعلانك</a><a href="${BASE}#/privacy">السياسة والخصوصية</a></nav>
     <small>© ${new Date().getFullYear()} مباشر. المنصة تربط البائع بالمشتري، والاتفاق والدفع يتمان بينهما مباشرة.</small></div></footer>
     <div class="modal auth-modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="amT"><div class="mc auth-mc">
       <header><div class="auth-brand">${logo}<div><h2 id="amT"></h2><p id="amSub">من البائع إلى المشتري، بدون وسيط</p></div></div><button class="x" id="amX" aria-label="إغلاق">${ico('x')}</button></header>
@@ -807,6 +816,11 @@ const SHOW_FACEBOOK_LOGIN = false;
 const facebookMark = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M16.8 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.6-.1-1.4-.2-2.2-.2-2.2 0-3.7 1.3-3.7 3.8V11H11v3h2.8v7h3z"/></svg>`;
 async function oauthLogin(provider) {
   const err = $('#amErr');
+  if (authMode === 'register' && !$('#termsAgree')?.checked) {
+    if (err) err.textContent = 'لازم توافق على سياسة الاستخدام والخصوصية أولاً قبل إنشاء الحساب';
+    $('#termsAgree')?.focus();
+    return;
+  }
   try {
     sessionStorage.setItem('mubashir:oauthReturn', location.hash || '#/');
     const redirectTo = location.origin + location.pathname;
@@ -816,6 +830,51 @@ async function oauthLogin(provider) {
     if (err) err.textContent = 'تعذّر بدء الدخول بـ ' + (provider === 'google' ? 'Google' : 'Facebook') + '. تأكد أن المزود مفعّل في Supabase. ' + errMsg(x);
   }
 }
+
+
+// ===== سياسة الاستخدام والخصوصية (نص واحد للصفحة ونافذة التسجيل) =====
+function termsHTML() {
+  return `
+  <p class="sub">آخر تحديث: 21 ديسمبر 2026. بإنشاء حساب في مباشر أو استخدامه، أنت توافق على هذه السياسة. إذا لم توافق، لا تنشئ حساباً ولا تستخدم المنصة.</p>
+  <h2>1. ما هو مباشر؟</h2>
+  <p>مباشر منصة إعلانات إلكترونية للعقارات والسيارات، هدفها وصل المالك مباشرة بالمشتري أو المستأجر دون وسيط، وتقليل العمولات والوسطاء. يعرض المالك إعلانه بنفسه، ويتواصل الطرفان مباشرة بالهاتف أو واتساب أو رسائل المنصة.</p>
+  <h2>2. مسؤولية المستخدم</h2>
+  <p>أنت مسؤول مسؤولية كاملة عن صحة بياناتك وإعلاناتك، وعن ملكيتك أو حقك القانوني في عرض العقار أو السيارة، وعن الصور والأسعار والمواصفات والموقع، وعن تحديث الإعلان أو حذفه عند البيع أو التأجير. لا تنشر بيانات أو صوراً تخص غيرك دون إذن، وحافظ على سرية كلمة مرورك؛ كل نشاط يتم من حسابك يُعد صادراً منك ما لم تبلغنا فوراً عن اختراقه.</p>
+  <h2>3. الممنوعات</h2>
+  <p>يُمنع الاحتيال أو التضليل، وانتحال شخصية الغير، ونشر إعلانات وهمية أو مكررة أو لمنتجات غير موجودة، والمحتوى المخالف للقانون أو الآداب، والروابط أو الملفات الضارة، وطلب تحويلات مالية قبل المعاينة والتحقق، وإساءة استخدام الرسائل أو بيانات التواصل للإزعاج أو التسويق غير المرغوب، ومحاولة اختراق المنصة أو التحايل على حدودها الأمنية.</p>
+  <h2>4. دور المنصة وحدود مسؤوليتها</h2>
+  <p>مباشر منصة عرض وتواصل فقط، وليست طرفاً في أي بيع أو شراء أو إيجار، ولا وكيلاً أو وسيطاً لأي طرف. لا تضمن المنصة إتمام أي صفقة، ولا حالة العقار أو السيارة أو سلامتهما، ولا صحة كل إعلان، ولا قدرة أي طرف على الوفاء. علامة «موثّق» تعني أن الإدارة راجعت مستند ملكية مقدماً وقت المراجعة، ولا تُعد ضماناً قانونياً للملكية أو خلو الأصل من النزاعات أو الرهون.</p>
+  <h2>5. واجب المشتري والمستأجر</h2>
+  <p>قبل أي دفع: عاين العقار أو السيارة بنفسك أو بوكيل تثق به، وتأكد من هوية المالك وأوراق الملكية والتراخيص وسجل السيارة، واتفق كتابةً على السعر والشروط، ولا تحوّل عربوناً لشخص لم تقابله ولم تتحقق منه. أي اتفاق أو دفع يتم بين الطرفين مباشرة وعلى مسؤوليتهما.</p>
+  <h2>6. الإشراف والحظر</h2>
+  <p>يحق لإدارة مباشر مراجعة الإعلانات والبلاغات، وحذف أو إخفاء أي محتوى مخالف، وتعليق أو حظر أي حساب يخالف هذه السياسة أو يسيء الاستخدام، دون إشعار مسبق عند الضرورة لحماية المستخدمين والمنصة.</p>
+  <h2>7. الخصوصية: البيانات التي نجمعها</h2>
+  <p>نجمع بيانات الحساب مثل الاسم والبريد الإلكتروني ورقم الهاتف، والإعلانات والصور التي تنشرها، ومستندات الملكية التي ترفعها طوعاً للتوثيق، والرسائل والمفضلة والتقييمات والبلاغات، وسجلات تقنية وأمنية مثل طلبات عرض رقم البائع وأحداث إدارة الحساب والإعلانات.</p>
+  <h2>8. كيف نستخدم البيانات ونشاركها</h2>
+  <p>نستخدم البيانات لتشغيل الحساب والإعلانات، وتمكين التواصل بين البائع والمشتري، ومراجعة التوثيق والبلاغات، ومنع الاحتيال والإساءة، وتحسين أمان المنصة وأدائها. لا نبيع بياناتك الشخصية. الإعلان المنشور وصوره وسعره وموقعه ومواصفاته ظاهرة للزوار؛ رقم هاتف البائع لا يظهر إلا لمستخدم مسجل وفق حدود الحماية؛ ومستندات الملكية خاصة بصاحبها والإدارة ولا تُعرض علناً.</p>
+  <h2>9. مقدمو الخدمة وملفات تعريف الارتباط</h2>
+  <p>نستخدم Supabase لقاعدة البيانات والدخول والتخزين، وGitHub Pages لاستضافة الموقع، وCloudflare Turnstile للحماية من الروبوتات، وتتم معالجة الدخول بـ Google وفق سياسات Google. نستخدم ملفات تعريف ارتباط وتخزيناً محلياً ضرورياً لبقاء تسجيل الدخول وتفضيلات العرض والأمان، ولا نستخدمها لبيع بياناتك أو تتبعك إعلانياً.</p>
+  <h2>10. الاحتفاظ بالبيانات وحذف الحساب</h2>
+  <p>نحتفظ بالبيانات ما دام الحساب أو الإعلان نشطاً، وبسجلات محدودة بعد ذلك عند الحاجة للأمان والبلاغات والتدقيق، ثم تُحذف أو تُجهّل. الإعلانات المباعة أو المؤجرة تظهر 24 ساعة ثم تُحذف مع بياناتها المرتبطة. من «حسابي ← الملف الشخصي» يمكنك طلب حذف الحساب؛ تُخفى إعلاناتك ويُوقف الحساب فوراً، ثم تكمل الإدارة حذف حساب الدخول والبيانات الشخصية. قد تبقى نسخ احتياطية أو سجلات أمنية محدودة لفترة حماية ثم تُحذف أو تُجهّل.</p>
+  <h2>11. حقوقك</h2>
+  <p>يمكنك تعديل اسمك ورقم هاتفك وكلمة المرور من حسابك، وحذف إعلاناتك، وطلب حذف الحساب. إذا تعذّر عليك الدخول، تواصل مع إدارة مباشر عبر القناة التي تعرفها للمنصة واذكر بريد الحساب فقط؛ لا ترسل كلمة المرور أو رموز التحقق أبداً.</p>
+  <h2>12. تعديل السياسة والقانون الحاكم</h2>
+  <p>قد نحدّث هذه السياسة عند الحاجة، ويُعد استمرارك في استخدام المنصة بعد نشر التحديث قبولاً له. تُفسَّر هذه السياسة وفق القوانين السارية على نشاط المنصة ومستخدميها، وبقدر ما تسمح به تلك القوانين تُحدَّد مسؤولية المنصة كما ورد أعلاه. هذه السياسة صياغة تشغيلية لتوضيح قواعد الاستخدام والخصوصية، وليست استشارة قانونية لأي طرف.</p>
+  <h2>13. التواصل</h2>
+  <p>للبلاغات أو الاستفسارات عن هذه السياسة أو بياناتك، تواصل مع إدارة مباشر عبر وسائل التواصل المعلنة للمنصة، أو استخدم زر الإبلاغ داخل الإعلان المخالف.</p>`;
+}
+function openTerms() {
+  closeTerms();
+  const m = document.createElement('div');
+  m.className = 'modal open terms-modal'; m.id = 'termsModal';
+  m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'سياسة الاستخدام والخصوصية');
+  m.innerHTML = `<div class="mc terms-mc"><header><h2>سياسة الاستخدام والخصوصية</h2><button type="button" class="x" id="termsX" aria-label="إغلاق السياسة">${ico('x')}</button></header><div class="terms-body">${termsHTML()}</div><button type="button" class="btn btn-p btn-w" id="termsOk">فهمت، رجوع للتسجيل</button></div>`;
+  document.body.append(m);
+  const close = () => { closeTerms(); $('#termsAgree')?.focus(); };
+  $('#termsX').onclick = close; $('#termsOk').onclick = close;
+  m.onclick = e => { if (e.target === m) close(); };
+}
+function closeTerms() { $('#termsModal')?.remove(); }
 
 // ===== التسجيل والدخول =====
 let authMode = 'login', afterAuth = null;
@@ -833,13 +892,19 @@ function openAuth(mode = 'login', cb) {
     ${rst ? '' : passwordFieldHTML('pw', 'كلمة المرور', { minlength: reg ? 8 : 1, autocomplete: reg ? 'new-password' : 'current-password' })}
     ${reg ? passwordFieldHTML('pw2', 'تأكيد كلمة المرور') + '<small class="field-hint auth-pw-hint">اكتب كلمة المرور مرتين للتأكد منها، 8 أحرف على الأقل.</small>' : ''}
     ${TURNSTILE_SITE_KEY ? '<div id="turnstileBox" class="turnstile-box"></div>' : ''}
+    ${reg ? `<label class="terms-agree"><input type="checkbox" id="termsAgree"><span>أوافق على سياسة الاستخدام والخصوصية</span><button type="button" class="terms-more" id="termsMore">عرض المزيد</button></label>` : ''}
     <div class="err" id="amErr" role="alert"></div>
-    <button class="btn btn-p btn-w" type="submit">${reg ? 'إنشاء الحساب' : rst ? 'أرسل رابط الاستعادة' : 'دخول'}</button>
+    <button class="btn btn-p btn-w" type="submit" ${reg ? 'disabled' : ''}>${reg ? 'إنشاء الحساب' : rst ? 'أرسل رابط الاستعادة' : 'دخول'}</button>
     ${mode === 'login' ? `<button type="button" class="btn btn-s btn-w" id="forgot">نسيت كلمة المرور؟</button>` : ''}`;
   $('#amSw').innerHTML = reg ? `عندك حساب؟ <button id="sw">سجّل دخولك</button>` : `ليس لديك حساب؟ <button id="sw">أنشئ حساباً</button>`;
   $('#sw').onclick = () => openAuth(reg ? 'login' : 'register', afterAuth);
   if ($('#forgot')) $('#forgot').onclick = () => openAuth('reset');
   bindPasswordToggles($('#authForm'));
+  if (reg) {
+    const agree = $('#termsAgree'), submit = $('#authForm button[type=submit]');
+    agree.onchange = () => { submit.disabled = !agree.checked; if (agree.checked) $('#amErr').textContent = ''; };
+    $('#termsMore').onclick = openTerms;
+  }
   $$('[data-oauth]').forEach(b => b.onclick = () => oauthLogin(b.dataset.oauth));
   renderTurnstile();
   $('#authModal').classList.add('open'); setTimeout(() => $('#authForm input')?.focus(), 50);
@@ -857,6 +922,7 @@ document.addEventListener('submit', async e => {
       const { error } = await sb.auth.signInWithPassword({ email: v('em'), password: v('pw'), options: captchaOptions() }); if (error) throw error;
       closeAuth(); toast('أهلاً بعودتك'); if (afterAuth) afterAuth();
     } else if (authMode === 'register') {
+      if (!$('#termsAgree')?.checked) throw new Error('لازم توافق على سياسة الاستخدام والخصوصية أولاً قبل إنشاء الحساب');
       if (v('pw') !== v('pw2')) throw new Error('كلمتا المرور غير متطابقتين، اكتبهما بنفس الشكل في الخانتين');
       const phone = phoneValue('ph'); if (!phone) throw new Error('رقم الهاتف غير صالح، اختر مفتاح الدولة واكتب الرقم بدون الصفر الأول');
       const { data, error } = await sb.auth.signUp({ email: v('em'), password: v('pw'), options: { data: { full_name: v('fn'), phone }, ...captchaOptions() } }); if (error) throw error;
@@ -1617,16 +1683,24 @@ function viewHome() {
       ${layoutControlHTML()}
       <a class="btn btn-o" href="#/cars">كل السيارات</a></div></div>
     <div class="grid ${gridCls}" data-grid="car" data-wheel="car">${homeItems('car').map(card).join('') || empty('لا توجد سيارات بعد', 'كن أول من يعرض سيارة.', `<a class="btn btn-p" href="#/add">أضف إعلانك</a>`)}</div></div></section>
-  <section class="sec reveal"><div class="wrap"><div class="sh"><h2>كيف تعمل مباشر</h2></div><div class="steps">
+  <section class="sec reveal how-sec"><div class="wrap"><div class="sh"><button type="button" class="how-toggle" id="howToggle" aria-expanded="false" aria-controls="howPanel"><h2>كيف تعمل مباشر</h2><span class="how-chev" aria-hidden="true"></span></button></div>
+    <div class="how-panel" id="howPanel" aria-hidden="true"><div class="how-panel-in"><div class="steps">
     <div class="step">${ico('plus')}<h3>انشر إعلانك</h3><p>أضف الصور والسعر والمواصفات في دقائق، والنشر مجاني.</p></div>
     <div class="step">${ico('search')}<h3>ابحث وقارن</h3><p>فلترة بالسعر والمواصفات، وحفظ ما يعجبك في المفضلة.</p></div>
-    <div class="step">${ico('chat')}<h3>تواصل مباشرة</h3><p>اتصل بالبائع أو راسله من صفحة الإعلان واتفقا بينكما.</p></div></div>
-    <div class="cta" style="margin-top:40px"><div><h2>عندك شيء للبيع؟</h2><p>يصلك المشترون مباشرة على هاتفك.</p></div><a class="btn btn-h" href="#/add">${ico('plus')}أضف إعلانك الآن</a></div></div></section>`;
+    <div class="step">${ico('chat')}<h3>تواصل مباشرة</h3><p>اتصل بالبائع أو راسله من صفحة الإعلان واتفقا بينكما.</p></div></div></div></div>
+    <div class="cta"><div><h2>عندك شيء للبيع؟</h2><p>يصلك المشترون مباشرة على هاتفك.</p></div><a class="btn btn-h" href="#/add">${ico('plus')}أضف إعلانك الآن</a></div></div></section>`;
   let seg = 'real-estate';
   $$('[data-seg]').forEach(b => b.onclick = () => { seg = b.dataset.seg; $$('[data-seg]').forEach(x => x.classList.toggle('on', x === b)); });
   $('#heroForm').onsubmit = e => { e.preventDefault(); S.q = $('#hq').value.trim(); location.hash = '#/' + seg; };
   bindLayoutControls();
   bindHomeModeControls();
+  const howToggle = $('#howToggle'), howPanel = $('#howPanel');
+  if (howToggle && howPanel) howToggle.onclick = () => {
+    const open = howToggle.getAttribute('aria-expanded') !== 'true';
+    howToggle.setAttribute('aria-expanded', String(open));
+    howPanel.classList.toggle('open', open);
+    howPanel.setAttribute('aria-hidden', String(!open));
+  };
   // ربط التمرير السلس بشريطي العقارات والسيارات (افتراضياً)
   $$('[data-wheel]').forEach(el => {
     if (S.layout === 'list') { el.classList.add('vscroll'); bindWheelScroll(el, { axis: 'y' }); }
@@ -1985,7 +2059,7 @@ async function viewAccount(initialTab = 'mine') {
           const { error } = await sb.from('profiles').update({ full_name, phone }).eq('id', S.user.id);
           if (error) return toast(errMsg(error), true);
           await sb.auth.updateUser({ data: { full_name, phone } });
-          const split = splitPhone(phone); $('#pp').value = split.local; $('#ppCode').value = split.code;
+          const split = splitPhone(phone); $('#pp').value = split.local; $('#ppCode').value = split.value;
           toast('تم حفظ بياناتك');
         };
         $('#pwf').onsubmit = async e => {
@@ -2137,14 +2211,7 @@ async function viewAccount(initialTab = 'mine') {
 }
 
 function viewPrivacy() {
-  $('#view').innerHTML = `<div class="page"><div class="wrap privacy-page"><h1>سياسة الخصوصية</h1>
-    <p class="sub">آخر تحديث: 20 ديسمبر 2026. هذه السياسة تشرح باختصار ما يجمعه مباشر ولماذا.</p>
-    <section class="box"><h2>البيانات التي نعالجها</h2><p>بيانات الحساب مثل الاسم والبريد ورقم الهاتف، والإعلانات والصور التي تنشرها، ومستندات الملكية التي ترفعها للتوثيق، والرسائل والمفضلة والتقييمات والبلاغات، وسجلات تقنية وأمنية مثل طلبات عرض رقم البائع وأحداث إدارة الحساب والإعلانات.</p>
-    <h2>كيف تُستخدم</h2><p>لتشغيل الحساب والإعلانات، وتمكين التواصل بين البائع والمشتري، ومراجعة التوثيق والبلاغات، ومنع الاحتيال والإساءة، وتحسين أمان المنصة وأدائها. لا نبيع بياناتك الشخصية.</p>
-    <h2>ما يظهر للآخرين</h2><p>الإعلان المنشور وصوره وسعره وموقعه ومواصفاته ظاهرة للزوار. رقم هاتف البائع لا يظهر إلا لمستخدم مسجل وفق حدود الحماية، ومستندات الملكية خاصة بصاحبها والإدارة ولا تُعرض علناً.</p>
-    <h2>مقدمو الخدمة</h2><p>نستخدم Supabase لقاعدة البيانات والدخول والتخزين، وGitHub Pages لاستضافة الموقع، وCloudflare Turnstile للحماية من الروبوتات. عند اختيار الدخول بـ Google أو Facebook تتم المعالجة أيضاً وفق سياسات تلك الجهات.</p>
-    <h2>الاحتفاظ والحذف</h2><p>نحتفظ بالبيانات ما دام الحساب أو الإعلان نشطاً، وبسجلات محدودة بعد ذلك عند الحاجة للأمان والبلاغات والتدقيق. من «حسابي ← الملف الشخصي» يمكنك طلب حذف الحساب؛ تُخفى الإعلانات ويُوقف الحساب فوراً، ثم تكمل الإدارة حذف حساب الدخول والبيانات الشخصية. قد تبقى نسخ احتياطية أو سجلات أمنية محدودة لفترة حماية ثم تُحذف أو تُجهّل.</p>
-    <h2>حقوقك</h2><p>يمكنك تعديل اسمك ورقم هاتفك وكلمة المرور من حسابك، وحذف إعلاناتك، وطلب حذف الحساب. إذا تعذّر عليك الدخول، تواصل مع إدارة مباشر عبر القناة التي تعرفها للمنصة واذكر بريد الحساب فقط؛ لا ترسل كلمة المرور أو رموز التحقق أبداً.</p></section></div></div>`;
+  $('#view').innerHTML = `<div class="page"><div class="wrap privacy-page"><h1>سياسة الاستخدام والخصوصية</h1><section class="box">${termsHTML()}</section></div></div>`;
 }
 
 // ===== الراوتر =====
@@ -2152,7 +2219,7 @@ function route() {
   if (!IS_HOME) return;
   const h = (location.hash || '#/').replace('#/', '').split('?')[0]; markNav(); scrollTo({ top: 0, left: 0, behavior: 'auto' });
   closeExpand(true);
-  const done = () => h === 'real-estate' ? viewBrowse('real_estate') : h === 'cars' ? viewBrowse('car') : h === 'add' ? viewAdd() : h.startsWith('edit/') ? viewAdd({ type: h.split('/')[1] === 'car' ? 'car' : 'real_estate', id: h.split('/')[2] }) : h === 'compare' ? viewCompare() : h === 'admin' ? viewAdmin() : h === 'account' ? viewAccount() : h === 'account/favs' ? viewAccount('favs') : h === 'privacy' ? viewPrivacy() : viewHome();
+  const done = () => h === 'real-estate' ? viewBrowse('real_estate') : h === 'cars' ? viewBrowse('car') : h === 'add' ? viewAdd() : h.startsWith('edit/') ? viewAdd({ type: h.split('/')[1] === 'car' ? 'car' : 'real_estate', id: h.split('/')[2] }) : h === 'compare' ? viewCompare() : h === 'admin' ? viewAdmin() : h === 'account' ? viewAccount() : h === 'account/favs' ? viewAccount('favs') : (h === 'privacy' || h === 'terms') ? viewPrivacy() : viewHome();
   done(); initUI(); reveal(); renderCmpBar();
 }
 
