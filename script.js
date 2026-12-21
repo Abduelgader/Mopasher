@@ -142,9 +142,9 @@ function bindPasswordToggles(scope = document) {
   });
 }
 
-function toast(msg, bad) {
+function toast(msg, bad, duration = 3800) {
   const t = Object.assign(document.createElement('div'), { className: 'toast' + (bad ? ' bad' : ''), innerHTML: `${ico(bad ? 'info' : 'check')}<span>${esc(msg)}</span>` });
-  $('.toasts').append(t); setTimeout(() => t.remove(), 3800);
+  $('.toasts').append(t); setTimeout(() => t.remove(), duration);
 }
 
 // ===== موشن =====
@@ -714,7 +714,7 @@ async function loadFavs() {
 }
 
 // ===== الهيكل العام =====
-const logo = `<svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><defs><linearGradient id="mopasherLogo" x1="4" y1="4" x2="32" y2="32"><stop stop-color="#0A7A6B"/><stop offset="1" stop-color="#043F3A"/></linearGradient></defs><rect width="36" height="36" rx="11" fill="url(#mopasherLogo)"/><path d="M10 23.5c4.8 0 5.2-11 10-11 2.4 0 3.7 1.5 6 1.5" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round"/><circle cx="10" cy="23.5" r="3" fill="#FFF8EC"/><circle cx="26" cy="14" r="3.4" fill="#F06423" stroke="#FFF8EC" stroke-width="1.6"/></svg>`;
+const logo = `<span class="brand-logo" role="img" aria-label="شعار مباشر"></span>`;
 function chrome() {
   $('#top').innerHTML = (S.suspended ? `<div class="demo">حسابك موقوف مؤقتاً: يمكنك التصفّح لكن لا يمكنك النشر أو إرسال الرسائل. راجع رسائل الإدارة في حسابك.</div>` : '') + (DEMO ? `<div class="demo">وضع تجريبي: ضع مفتاح Supabase في script.js لتفعيل التسجيل والنشر</div>` : '') + `
   <header class="top"><div class="wrap">
@@ -734,7 +734,7 @@ function chrome() {
     <nav><a href="${BASE}#/real-estate">عقارات</a><a href="${BASE}#/cars">سيارات</a><a href="${BASE}#/add">أضف إعلانك</a><a href="${BASE}#/privacy">السياسة والخصوصية</a></nav>
     <small>© ${new Date().getFullYear()} مباشر. المنصة تربط البائع بالمشتري، والاتفاق والدفع يتمان بينهما مباشرة.</small></div></footer>
     <div class="modal auth-modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="amT"><div class="mc auth-mc">
-      <header><div class="auth-brand">${logo}<div><h2 id="amT"></h2><p id="amSub">من البائع إلى المشتري، بدون وسيط</p></div></div><button class="x" id="amX" aria-label="إغلاق">${ico('x')}</button></header>
+      <header class="auth-head"><div class="auth-brand">${logo}<div class="auth-brand-copy"><span class="auth-eyebrow">مباشر · من المالك إليك</span><h2 id="amT"></h2><p id="amSub">من البائع إلى المشتري، بدون وسيط</p></div></div><button class="x" id="amX" aria-label="إغلاق">${ico('x')}</button><span class="auth-route" aria-hidden="true"></span></header>
       <form id="authForm" novalidate></form><div class="sw" id="amSw"></div></div></div>
     <nav class="app-tabbar" aria-label="التنقل الرئيسي">
       <a href="${BASE || 'index.html'}#/" data-app-nav="home">${ico('home')}<span>الرئيسية</span></a>
@@ -752,6 +752,13 @@ function chrome() {
     <canvas id="confetti"></canvas>`;
   $('#burger').onclick = () => { const nav = $('#nav'), open = nav.classList.toggle('open'); $('#burger').setAttribute('aria-expanded', open); $('#burger').innerHTML = ico(open ? 'x' : 'menu'); };
   if ($('#loginBtn')) { $('#loginBtn').onclick = () => openAuth('login'); $('#regBtn').onclick = () => openAuth('register'); }
+  const headerLogo = $('.top .logo');
+  if (headerLogo) headerLogo.addEventListener('click', () => {
+    headerLogo.classList.remove('logo-pop');
+    void headerLogo.offsetWidth;
+    headerLogo.classList.add('logo-pop');
+    setTimeout(() => headerLogo.classList.remove('logo-pop'), 700);
+  });
   if ($('#logout')) $('#logout').onclick = async () => { await sb.auth.signOut(); toast('تم تسجيل الخروج'); if (IS_HOME) location.hash = '#/'; };
   $$('[data-app-nav]').forEach(a => a.onclick = e => {
     if (S.user || !['favs','account'].includes(a.dataset.appNav)) return;
@@ -805,6 +812,95 @@ function resetTurnstile() {
   turnstileToken = '';
   if (window.turnstile && turnstileWidget !== null) window.turnstile.reset(turnstileWidget);
 }
+
+// رابط رجوع صريح لرسائل التأكيد والاستعادة: دائماً index.html داخل مجلد الموقع
+// (مثلاً /Mopasher/index.html) وليس جذر النطاق.
+function authRedirectUrl() {
+  let path = location.pathname || '/';
+  if (path.endsWith('/')) path += 'index.html';
+  else if (/\.html?$/i.test(path)) path = path.replace(/[^/]+$/, 'index.html');
+  else path += '/index.html';
+  return location.origin + path;
+}
+function readAuthReturn() {
+  const q = new URLSearchParams(location.search);
+  const h = new URLSearchParams(location.hash.replace(/^#\/?/, ''));
+  const type = q.get('type') || h.get('type');
+  const error = q.get('error_description') || h.get('error_description') || q.get('error') || h.get('error');
+  const code = q.get('code');
+  const accessToken = h.get('access_token');
+  const refreshToken = h.get('refresh_token');
+  const authTypes = ['signup', 'recovery', 'invite', 'magiclink', 'email_change'];
+  if (!authTypes.includes(type) && !error) return null;
+  return { type, error, code, accessToken, refreshToken };
+}
+function cleanAuthReturnUrl() {
+  try { history.replaceState(null, '', location.pathname + '#/'); } catch { }
+}
+function showAuthNotice(title, message, buttonLabel = 'فهمت', onButton = null) {
+  authMode = 'notice'; afterAuth = null;
+  $('#amT').textContent = title;
+  const amSub = $('#amSub'); if (amSub) amSub.textContent = 'مباشر — من البائع إلى المشتري، بدون وسيط';
+  $('#authForm').innerHTML = `<p class="auth-notice" role="status">${esc(message)}</p><button type="button" class="btn btn-p btn-w" id="authNoticeBtn">${esc(buttonLabel)}</button>`;
+  $('#amSw').innerHTML = '';
+  $('#authNoticeBtn').onclick = () => { if (onButton) onButton(); else closeAuth(); };
+  $('#authModal').classList.add('open');
+  setTimeout(() => $('#authNoticeBtn')?.focus(), 50);
+}
+function openRecoveryPassword() {
+  authMode = 'newPassword'; afterAuth = null;
+  $('#amT').textContent = 'تعيين كلمة مرور جديدة';
+  const amSub = $('#amSub'); if (amSub) amSub.textContent = 'اكتب كلمة مرور جديدة لحسابك في مباشر';
+  $('#authForm').innerHTML = `
+    ${passwordFieldHTML('recoveryPw', 'كلمة المرور الجديدة')}
+    ${passwordFieldHTML('recoveryPw2', 'تأكيد كلمة المرور الجديدة')}
+    <small class="field-hint auth-pw-hint">8 أحرف على الأقل، واكتبها مرتين للتأكد منها.</small>
+    <div class="err" id="amErr" role="alert"></div>
+    <button class="btn btn-p btn-w" type="submit">حفظ كلمة المرور الجديدة</button>`;
+  $('#amSw').innerHTML = '';
+  bindPasswordToggles($('#authForm'));
+  $('#authModal').classList.add('open');
+  setTimeout(() => $('#recoveryPw')?.focus(), 50);
+}
+async function handleAuthReturn(ret, refresh) {
+  if (!ret || DEMO) return;
+  let session = null;
+  try { session = (await sb.auth.getSession()).data.session || null; } catch { }
+  // احتياط آمن لو لم يعالج العميل الرابط تلقائياً (PKCE أو implicit).
+  if (!session && ret.code) {
+    try {
+      const r = await sb.auth.exchangeCodeForSession(ret.code);
+      if (!r.error) session = r.data.session || null;
+    } catch { }
+  }
+  if (!session && ret.accessToken && ret.refreshToken) {
+    try {
+      const r = await sb.auth.setSession({ access_token: ret.accessToken, refresh_token: ret.refreshToken });
+      if (!r.error) session = r.data.session || null;
+    } catch { }
+  }
+  if (session) await refresh();
+  cleanAuthReturnUrl();
+  if (ret.error && !session) {
+    toast('تعذّر إكمال رابط البريد: قد يكون منتهياً أو مستخدماً من قبل. اطلب رابطاً جديداً وحاول مرة أخرى.', true, 12000);
+    if (ret.type === 'recovery') openAuth('reset');
+    return;
+  }
+  if (ret.type === 'recovery') {
+    if (session) openRecoveryPassword();
+    else {
+      toast('رابط استعادة كلمة المرور غير صالح أو منتهٍ، اطلب رابطاً جديداً.', true, 12000);
+      openAuth('reset');
+    }
+    return;
+  }
+  if (session) toast('تم تفعيل حسابك وتسجيل دخولك بنجاح، أهلاً بك في مباشر', false, 10000);
+  else {
+    toast('تم تأكيد بريدك بنجاح، سجّل دخولك الآن للمتابعة', false, 10000);
+    openAuth('login');
+  }
+}
+
 function captchaOptions() {
   if (!TURNSTILE_SITE_KEY) return {};
   if (!turnstileToken) throw new Error('أكمل التحقق من أنك لست روبوتاً أولاً');
@@ -918,20 +1014,23 @@ document.addEventListener('submit', async e => {
   if (!e.target.checkValidity()) { err.textContent = 'أكمل الحقول المطلوبة بشكل صحيح'; return; }
   btn.disabled = true;
   try {
-    if (authMode === 'login') {
+    if (authMode === 'newPassword') {
+      if (v('recoveryPw') !== v('recoveryPw2')) throw new Error('كلمتا المرور الجديدتان غير متطابقتين، اكتبهما بنفس الشكل في الخانتين');
+      const { error } = await sb.auth.updateUser({ password: v('recoveryPw') }); if (error) throw error;
+      closeAuth(); toast('تم تعيين كلمة المرور الجديدة بنجاح، أنت مسجل دخولك الآن', false, 10000);
+    } else if (authMode === 'login') {
       const { error } = await sb.auth.signInWithPassword({ email: v('em'), password: v('pw'), options: captchaOptions() }); if (error) throw error;
       closeAuth(); toast('أهلاً بعودتك'); if (afterAuth) afterAuth();
     } else if (authMode === 'register') {
       if (!$('#termsAgree')?.checked) throw new Error('لازم توافق على سياسة الاستخدام والخصوصية أولاً قبل إنشاء الحساب');
       if (v('pw') !== v('pw2')) throw new Error('كلمتا المرور غير متطابقتين، اكتبهما بنفس الشكل في الخانتين');
       const phone = phoneValue('ph'); if (!phone) throw new Error('رقم الهاتف غير صالح، اختر مفتاح الدولة واكتب الرقم بدون الصفر الأول');
-      const { data, error } = await sb.auth.signUp({ email: v('em'), password: v('pw'), options: { data: { full_name: v('fn'), phone }, ...captchaOptions() } }); if (error) throw error;
-      closeAuth();
-      if (!data.session) toast('أرسلنا رسالة تفعيل إلى بريدك، فعّل الحساب ثم سجّل دخولك');
-      else { toast('تم إنشاء حسابك'); if (afterAuth) afterAuth(); }
+      const { data, error } = await sb.auth.signUp({ email: v('em'), password: v('pw'), options: { emailRedirectTo: authRedirectUrl(), data: { full_name: v('fn'), phone }, ...captchaOptions() } }); if (error) throw error;
+      if (!data.session) showAuthNotice('راجع بريدك لتفعيل الحساب', 'تم استلام طلب إنشاء الحساب. أرسلنا رابط تفعيل إلى بريدك الإلكتروني؛ افتح الرسالة واضغط رابط التفعيل، ثم سجّل دخولك. إذا لم تجد الرسالة، راجع مجلد Spam. وإذا كان لديك حساب بنفس البريد من قبل، سجّل دخولك أو استعد كلمة المرور.', 'تسجيل الدخول', () => openAuth('login'));
+      else { closeAuth(); toast('تم إنشاء حسابك وتسجيل دخولك بنجاح', false, 8000); if (afterAuth) afterAuth(); }
     } else {
-      const { error } = await sb.auth.resetPasswordForEmail(v('em'), { redirectTo: location.origin + location.pathname, ...captchaOptions() }); if (error) throw error;
-      closeAuth(); toast('تم إرسال رابط الاستعادة إلى بريدك');
+      const { error } = await sb.auth.resetPasswordForEmail(v('em'), { redirectTo: authRedirectUrl(), ...captchaOptions() }); if (error) throw error;
+      showAuthNotice('راجع بريدك لاستعادة كلمة المرور', 'إذا كان هذا البريد مسجلاً في مباشر، أرسلنا إليه رابطاً آمناً لتعيين كلمة مرور جديدة. افتح الرسالة واضغط الرابط، وإذا لم تجدها راجع مجلد Spam.', 'فهمت');
     }
   } catch (x) { err.textContent = errMsg(x); resetTurnstile(); } finally { btn.disabled = false; }
 });
@@ -3107,6 +3206,8 @@ setTimeout(hideLoader, 2800);
 
 // ===== التشغيل =====
 (async function init() {
+  const authReturn = readAuthReturn();
+  let passwordRecoveryEvent = false;
   chrome();
   const refresh = async () => {
     S.user = DEMO ? null : (await sb.auth.getSession()).data.session?.user || null;
@@ -3120,18 +3221,21 @@ setTimeout(hideLoader, 2800);
     chrome();
   };
   if (!DEMO) {
-    await refresh();
     sb.auth.onAuthStateChange((ev, session) => {
+      if (ev === 'PASSWORD_RECOVERY') { passwordRecoveryEvent = true; return; }
       if (ev !== 'SIGNED_IN' && ev !== 'SIGNED_OUT') return;
       if ((session?.user?.id || null) === (S.user?.id || null)) return;
       setTimeout(async () => { await refresh(); IS_HOME ? route() : viewDetail(); }, 0);
     });
+    await refresh();
   }
   if (IS_HOME) {
     $('#view').innerHTML = `<div class="page"><div class="wrap"><div class="grid">${skeleton(4)}</div></div></div>`;
     try { await loadAll(); } catch (x) { $('#view').innerHTML = `<div class="page"><div class="wrap">${empty('تعذّر تحميل الإعلانات', errMsg(x), `<button type="button" class="btn btn-p" id="loadRetry">إعادة المحاولة</button>`)}</div></div>`; if ($('#loadRetry')) $('#loadRetry').onclick = () => location.reload(); hideLoader(); return; }
     addEventListener('hashchange', route); route(); hideLoader();
   } else { await viewDetail(); hideLoader(); }
+
+  await handleAuthReturn(authReturn || (passwordRecoveryEvent ? { type: 'recovery' } : null), refresh);
 
   try {
     const id = sessionStorage.getItem('mubashir:justPublished');
