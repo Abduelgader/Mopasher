@@ -6290,3 +6290,30 @@ html[data-theme="dark"] .sbox input:-webkit-autofill:active{
   -webkit-box-shadow:0 0 0 1000px #17191C inset!important;
   box-shadow:0 0 0 1000px #17191C inset!important;border-radius:999px!important}
 .sbox .btn{flex:none;align-self:center}
+
+/* v43: browse fills the space beside the filter, no empty side.
+   Desktop: wider wrap, filter panel sticky full-height (its own
+   scrollbar), results take all remaining width; strips flow into
+   two columns when there is room. Scroll to the end, then
+   «عرض المزيد» loads the next batch (existing behaviour, 24). */
+@media (min-width:901px){
+  .browse-page>.wrap{max-width:1560px!important;padding-inline:24px!important}
+  .browse-page .browse{grid-template-columns:300px minmax(0,1fr)!important;gap:22px!important}
+  .browse-page .filters{position:sticky!important;top:92px!important;
+    height:calc(100dvh - 112px)!important;max-height:calc(100dvh - 112px)!important;
+    overflow-y:auto!important;overflow-x:hidden!important;align-content:start!important;
+    scrollbar-width:thin}
+  .browse-results{min-height:calc(100dvh - 112px)!important}
+  .browse-page #res.list{grid-template-columns:repeat(auto-fill,minmax(520px,1fr))!important}
+}
+@media (min-width:901px) and (max-width:1150px){
+  .browse-page .browse{grid-template-columns:262px minmax(0,1fr)!important;gap:16px!important}
+  .browse-page #res.list{grid-template-columns:minmax(0,1fr)!important}
+}
+.browse-page .load-more{display:flex;justify-content:center;width:100%;padding:18px 0 6px}
+.browse-page .load-more[hidden]{display:none!important}
+@media (max-width:900px){
+  .browse-page .browse{display:block!important;width:100%!important}
+  .browse-results{width:100%!important;min-width:0!important}
+  .browse-page #res{width:100%!important}
+}
