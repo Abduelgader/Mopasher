@@ -1080,7 +1080,7 @@ function stripSpecsHTML(it) {
   const seen = new Set();
   return [...specs(it), ...more].filter(Boolean).filter(([, t]) => {
     const key = String(t); if (seen.has(key)) return false; seen.add(key); return true;
-  }).slice(0, 5).map(([i, t]) => `<span>${ico(i)}${esc(t)}</span>`).join('');
+  }).slice(0, 3).map(([i, t]) => `<span>${ico(i)}${esc(t)}</span>`).join('');
 }
 
 /* المواصفات الإضافية (تظهر عند hover ضمن توسّع خفيف) */

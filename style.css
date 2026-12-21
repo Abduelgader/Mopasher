@@ -4862,3 +4862,266 @@ body.app-ready #view{animation:pageIn .42s var(--ease) both}
   .loader-final{opacity:1!important;transform:none!important}
   .logo .brand-logo{transition:none!important}
 }
+
+/* ============================================================
+   FINAL v18 — ONE clean strip design, phone + desktop.
+   Replaces the accumulated strip layers above: no negative
+   margins, no text over the photo, no absolute copy. Photo
+   sits beside ONE coherent text column:
+   title / location / specs / price+stars+preview.
+   Large/medium layouts are not touched.
+   ============================================================ */
+.grid.list{gap:8px!important}
+.grid.list .card.card--list{
+  position:relative!important;display:flex!important;flex-direction:row!important;
+  align-items:stretch!important;width:100%!important;max-width:100%!important;
+  height:auto!important;min-height:132px!important;padding:0!important;
+  overflow:hidden!important;border-radius:16px!important;
+  background:#FFFEFA!important;isolation:isolate!important;
+}
+.grid.list .card--list .thumb{
+  position:relative!important;inset:auto!important;z-index:1!important;
+  flex:0 0 252px!important;width:252px!important;max-width:252px!important;
+  height:auto!important;min-height:132px!important;aspect-ratio:auto!important;
+  margin:0!important;border-radius:0!important;overflow:hidden!important;
+  background:#EFE9DC!important;pointer-events:auto!important;
+  -webkit-mask-image:none!important;mask-image:none!important;
+}
+.grid.list .card--list .thumb::after{display:none!important;content:none!important}
+.grid.list .card--list .thumb .slide-stack,
+.grid.list .card--list .thumb .media-placeholder{
+  position:absolute!important;inset:0!important;display:block!important;overflow:hidden!important;
+  /* Smooth fade only on the photo's text-side (physical left) edge. */
+  -webkit-mask-image:linear-gradient(to left,#000 0%,#000 76%,rgba(0,0,0,.55) 90%,transparent 100%)!important;
+  mask-image:linear-gradient(to left,#000 0%,#000 76%,rgba(0,0,0,.55) 90%,transparent 100%)!important;
+}
+.grid.list .card--list .thumb img{
+  width:100%!important;height:100%!important;display:block!important;
+  object-fit:cover!important;object-position:center!important;border-radius:0!important;
+}
+.grid.list .card--list .thumb .media-placeholder.is-photo{background:#E9E3D7!important}
+.grid.list .card--list .thumb .media-placeholder.is-photo img{
+  position:absolute!important;inset:0!important;object-fit:contain!important;object-position:center!important;
+}
+.grid.list .card--list .thumb .media-placeholder svg{
+  width:100%!important;height:100%!important;display:block!important;transform:none!important;
+}
+/* Badges: fully inside the photo, each in its own corner. */
+.grid.list .card--list .thumb .tag{
+  position:absolute!important;top:6px!important;right:6px!important;left:auto!important;bottom:auto!important;
+  inset-inline-start:auto!important;inset-inline-end:auto!important;transform:none!important;z-index:5!important;
+  display:inline-flex!important;max-width:52%!important;padding:2px 7px!important;
+  font-size:.6rem!important;line-height:1.35!important;white-space:nowrap!important;
+  overflow:hidden!important;text-overflow:ellipsis!important;pointer-events:none!important;
+}
+.grid.list .card--list .thumb .seal{
+  position:absolute!important;top:6px!important;left:6px!important;right:auto!important;bottom:auto!important;
+  inset-inline-start:auto!important;inset-inline-end:auto!important;transform:none!important;z-index:5!important;
+  display:inline-flex!important;align-items:center!important;gap:3px!important;
+  width:auto!important;height:auto!important;max-width:46%!important;padding:2px 7px!important;
+  font-size:.6rem!important;line-height:1.35!important;white-space:nowrap!important;pointer-events:none!important;
+}
+.grid.list .card--list .thumb .seal span{display:inline!important}
+.grid.list .card--list .thumb .seal .ic{width:10px!important;height:10px!important;flex:none!important}
+.grid.list .card--list .thumb .closed-badge{
+  position:absolute!important;top:31px!important;left:6px!important;right:auto!important;bottom:auto!important;
+  inset-inline-start:auto!important;inset-inline-end:auto!important;z-index:6!important;
+  transform:rotate(-6deg)!important;padding:1px 7px!important;border-radius:6px!important;
+  font-size:.58rem!important;line-height:1.4!important;white-space:nowrap!important;pointer-events:none!important;
+}
+.grid.list .card--list .thumb .closed-badge svg{width:9px!important;height:9px!important}
+.grid.list .card--list .thumb .views-badge{
+  position:absolute!important;right:5px!important;left:auto!important;bottom:5px!important;top:auto!important;
+  inset-inline-start:auto!important;inset-inline-end:auto!important;transform:none!important;z-index:5!important;
+  display:inline-flex!important;align-items:center!important;gap:2px!important;
+  padding:1px 5px!important;border-radius:999px!important;
+  background:rgba(3,47,43,.55)!important;color:#FFF8EC!important;
+  font-size:.54rem!important;line-height:1.25!important;font-weight:700!important;pointer-events:none!important;
+}
+.grid.list .card--list .thumb .views-badge .ic{display:inline-block!important;width:9px!important;height:9px!important;flex:none!important}
+.grid.list .card--list .thumb .photo-dots{
+  position:absolute!important;left:50%!important;right:auto!important;bottom:6px!important;top:auto!important;
+  transform:translateX(-50%)!important;z-index:4!important;display:flex!important;
+  align-items:center!important;justify-content:center!important;gap:3px!important;
+  max-width:46%!important;overflow:hidden!important;pointer-events:none!important;
+}
+.grid.list .card--list .thumb .photo-dots i{
+  width:4px!important;height:4px!important;min-width:4px!important;flex:none!important;
+  border-radius:99px!important;background:rgba(255,255,255,.65)!important;
+  box-shadow:0 1px 3px rgba(0,0,0,.4)!important;
+}
+.grid.list .card--list .thumb .photo-dots i.on{width:11px!important;background:#fff!important}
+.grid.list .card--list .thumb .hover-cta{display:none!important}
+
+/* Text column: static flow only, balanced across its full width. */
+.grid.list .card--list .cb.cb--list{
+  position:static!important;z-index:auto!important;flex:1 1 auto!important;
+  width:auto!important;max-width:none!important;min-width:0!important;
+  height:auto!important;min-height:0!important;margin:0!important;
+  padding:11px 15px!important;display:flex!important;flex-direction:column!important;
+  justify-content:space-between!important;gap:4px!important;overflow:hidden!important;
+  background:#FFFEFA!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  text-align:right!important;
+}
+.grid.list .card--list .list-top{
+  display:flex!important;align-items:center!important;gap:8px!important;
+  min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;
+}
+.grid.list .card--list .list-title{
+  flex:1 1 auto!important;min-width:0!important;margin:0!important;padding:0!important;
+  font-size:.98rem!important;line-height:1.4!important;font-weight:800!important;color:#043F3A!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  display:block!important;-webkit-line-clamp:unset!important;text-shadow:none!important;
+}
+.grid.list .card--list .list-actions{
+  display:flex!important;align-items:center!important;gap:4px!important;
+  flex:none!important;margin:0!important;padding:0!important;
+}
+.grid.list .card--list .list-actions .fav,
+.grid.list .card--list .list-actions .cmpb{
+  position:static!important;inset:auto!important;transform:none!important;opacity:1!important;
+  width:27px!important;height:27px!important;min-width:27px!important;min-height:27px!important;
+  padding:0!important;border-radius:50%!important;display:grid!important;place-items:center!important;flex:none!important;
+}
+.grid.list .card--list .list-actions .fav .ic,
+.grid.list .card--list .list-actions .cmpb .ic{width:13px!important;height:13px!important}
+.grid.list .card--list .list-middle{
+  display:flex!important;flex-direction:column!important;gap:2px!important;
+  min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;
+}
+.grid.list .card--list .list-middle .loc{
+  display:flex!important;align-items:center!important;gap:3px!important;
+  min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;
+  font-size:.78rem!important;line-height:1.4!important;font-weight:600!important;color:#49665F!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;text-shadow:none!important;
+}
+.grid.list .card--list .list-middle .loc .ic{width:11px!important;height:11px!important;flex:none!important}
+.grid.list .card--list .list-specs{
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;
+  gap:0!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;
+  border:0!important;background:transparent!important;overflow:hidden!important;white-space:nowrap!important;
+  font-size:.74rem!important;line-height:1.4!important;font-weight:600!important;color:var(--mut)!important;
+}
+.grid.list .card--list .list-specs span{
+  display:inline-flex!important;align-items:center!important;gap:3px!important;
+  flex:none!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;
+  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  white-space:nowrap!important;color:var(--mut)!important;
+}
+.grid.list .card--list .list-specs span+span::before{
+  content:"·"!important;margin-inline:6px!important;opacity:.55!important;font-weight:400!important;
+}
+.grid.list .card--list .list-specs span:nth-child(n+4){display:none!important}
+.grid.list .card--list .list-specs .ic{
+  display:inline-block!important;width:11px!important;height:11px!important;flex:none!important;color:var(--mut)!important;
+}
+.grid.list .card--list .list-bottom{
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;
+  gap:7px!important;min-width:0!important;max-width:100%!important;
+  margin:auto 0 0!important;padding:6px 0 0!important;border-top:1px solid var(--line)!important;
+}
+.grid.list .card--list .list-bottom .price{
+  order:1!important;flex:0 1 auto!important;min-width:0!important;margin:0!important;padding:0!important;
+  border:0!important;font-size:1.04rem!important;line-height:1.3!important;font-weight:800!important;color:#043F3A!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;text-align:right!important;
+}
+.grid.list .card--list .list-meta{
+  order:2!important;flex:none!important;min-width:0!important;min-height:0!important;
+  margin:0!important;margin-inline-start:auto!important;padding:0!important;
+  display:flex!important;align-items:center!important;
+}
+.grid.list .card--list .rate-line--list{
+  display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:4px!important;
+  min-width:0!important;margin:0!important;padding:0!important;border:0!important;
+}
+.grid.list .card--list .rate-avg{
+  display:inline-flex!important;align-items:center!important;gap:3px!important;flex:none!important;
+  min-width:0!important;white-space:nowrap!important;overflow:visible!important;
+  font-size:.72rem!important;line-height:1.3!important;
+}
+.grid.list .card--list .rate-avg .stars{font-size:.68rem!important;letter-spacing:-1px!important;flex:none!important}
+.grid.list .card--list .rate-avg b{font-size:.7rem!important;flex:none!important}
+.grid.list .card--list .rate-avg .rate-count{font-size:.66rem!important;white-space:nowrap!important}
+.grid.list .card--list .rate-avg .no-rate{display:none!important}
+.grid.list .card--list .rate-btn.star-open-btn{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important;
+  width:23px!important;height:23px!important;min-width:23px!important;min-height:23px!important;
+  padding:0!important;border-radius:50%!important;
+}
+.grid.list .card--list .rate-btn .rate-btn-label{display:none!important}
+.grid.list .card--list .rate-btn.star-open-btn .ic{width:12px!important;height:12px!important}
+.grid.list .card--list .list-bottom .hover-cta--inline{
+  order:3!important;position:static!important;inset:auto!important;transform:none!important;opacity:1!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important;
+  width:25px!important;height:25px!important;min-width:25px!important;min-height:25px!important;
+  padding:0!important;border-radius:50%!important;
+}
+.grid.list .card--list .hover-cta--inline .preview-label{display:none!important}
+.grid.list .card--list .hover-cta--inline .ic{width:12px!important;height:12px!important}
+.grid.list .card--list .hover-cta--inline::before,
+.grid.list .card--list .hover-cta--inline::after{display:none!important;content:none!important}
+/* Sold/rented: same single card, info visible and muted, small stamp. */
+.grid.list .card--list.is-closed .cb.cb--list{opacity:.82!important}
+.grid.list .card--list.is-closed .thumb img,
+.grid.list .card--list.is-closed .thumb .media-placeholder{filter:saturate(.8)!important}
+.grid.list .card--list .closed-line{
+  display:inline-flex!important;align-items:center!important;flex:none!important;min-width:0!important;
+  margin:0!important;padding:0!important;font-size:.66rem!important;line-height:1.35!important;
+  font-weight:800!important;color:#B42318!important;white-space:nowrap!important;
+  overflow:hidden!important;text-overflow:ellipsis!important;
+}
+.grid.list .card--list .closed-line span{display:inline-flex!important;align-items:center!important;gap:3px!important;white-space:nowrap!important}
+.grid.list .card--list .closed-line svg{width:11px!important;height:11px!important;flex:none!important}
+
+@media (min-width:901px) and (max-width:1100px){
+  .grid.list .card--list .thumb{flex-basis:212px!important;width:212px!important;max-width:212px!important}
+}
+@media (max-width:900px){
+  .grid.list .card.card--list{min-height:108px!important;border-radius:15px!important}
+  .grid.list .card--list .thumb{
+    flex-basis:108px!important;width:108px!important;max-width:108px!important;min-height:108px!important;
+  }
+  .grid.list .card--list .cb.cb--list{padding:8px 10px!important;gap:3px!important}
+  .grid.list .card--list .list-title{font-size:.8rem!important;line-height:1.38!important}
+  .grid.list .card--list .list-actions .fav,
+  .grid.list .card--list .list-actions .cmpb{
+    width:23px!important;height:23px!important;min-width:23px!important;min-height:23px!important;
+  }
+  .grid.list .card--list .list-actions .fav .ic,
+  .grid.list .card--list .list-actions .cmpb .ic{width:11px!important;height:11px!important}
+  .grid.list .card--list .list-middle{gap:1px!important}
+  .grid.list .card--list .list-middle .loc{font-size:.66rem!important;line-height:1.38!important}
+  .grid.list .card--list .list-middle .loc .ic{width:10px!important;height:10px!important}
+  .grid.list .card--list .list-specs{font-size:.62rem!important;line-height:1.4!important}
+  .grid.list .card--list .list-specs span+span::before{margin-inline:4px!important}
+  .grid.list .card--list .list-specs .ic{display:none!important}
+  .grid.list .card--list .list-bottom{gap:4px!important;padding-top:5px!important}
+  .grid.list .card--list .list-bottom .price{font-size:.82rem!important}
+  .grid.list .card--list .rate-avg{font-size:.66rem!important}
+  .grid.list .card--list .rate-avg .stars{font-size:.6rem!important;letter-spacing:-1.5px!important}
+  .grid.list .card--list .rate-avg b{font-size:.64rem!important}
+  .grid.list .card--list .rate-avg .rate-count{display:none!important}
+  .grid.list .card--list .rate-btn.star-open-btn{
+    width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;
+  }
+  .grid.list .card--list .list-bottom .hover-cta--inline{
+    width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;
+  }
+  .grid.list .card--list .closed-line{font-size:.6rem!important}
+  .grid.list .card--list .thumb .tag{font-size:.54rem!important;padding:1px 6px!important}
+  .grid.list .card--list .thumb .seal{font-size:.54rem!important;padding:1px 6px!important}
+  .grid.list .card--list .thumb .closed-badge{top:28px!important;font-size:.54rem!important}
+}
+@media (max-width:360px){
+  .grid.list .card.card--list{min-height:104px!important}
+  .grid.list .card--list .thumb{
+    flex-basis:96px!important;width:96px!important;max-width:96px!important;min-height:104px!important;
+  }
+  .grid.list .card--list .cb.cb--list{padding:7px 9px!important}
+  .grid.list .card--list .list-title{font-size:.76rem!important}
+  .grid.list .card--list .list-middle .loc{font-size:.62rem!important}
+  .grid.list .card--list .list-specs{font-size:.58rem!important}
+  .grid.list .card--list .list-specs span:nth-child(n+3){display:none!important}
+  .grid.list .card--list .list-bottom .price{font-size:.76rem!important}
+  .grid.list .card--list .rate-avg .stars{font-size:.58rem!important}
+}
