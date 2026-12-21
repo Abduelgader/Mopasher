@@ -2133,20 +2133,27 @@ function viewHome() {
   document.body.appendChild(sugBox);
   const placeSuggest = () => {
     if (sugBox.hidden) return;
-    const r = $('#heroForm').getBoundingClientRect();
+    // Align exactly with the search box itself (.sbox), not the form:
+    // same left edge, same width, same corner curvature (capped so a
+    // pill search box does not turn the panel into a pill).
+    const box = document.querySelector('#heroForm .sbox') || $('#heroForm');
+    const r = box.getBoundingClientRect();
     const vv = window.visualViewport;
     const viewH = vv ? vv.height : window.innerHeight;
-    sugBox.style.left = Math.max(8, r.left) + 'px';
-    sugBox.style.width = Math.min(r.width, window.innerWidth - 16) + 'px';
+    sugBox.style.left = r.left + 'px';
+    sugBox.style.right = 'auto';
+    sugBox.style.width = r.width + 'px';
+    const rad = Math.min(parseFloat(getComputedStyle(box).borderTopLeftRadius) || 20, 26);
+    sugBox.style.borderRadius = rad + 'px';
     const topBar = document.querySelector('.top'); const topClear = topBar ? topBar.getBoundingClientRect().bottom + 10 : 84;
-    sugBox.style.top = Math.max(topClear, r.bottom + 8) + 'px';
+    sugBox.style.top = Math.max(topClear, r.bottom + 6) + 'px';
     sugBox.style.maxHeight = Math.max(140, Math.min(440, viewH - r.bottom - 20)) + 'px';
   };
   const showSuggest = () => { sugBox.hidden = false; placeSuggest(); requestAnimationFrame(placeSuggest); };
   const hideSuggest = () => { sugBox.hidden = true; sugActive = -1; hq.setAttribute('aria-expanded', 'false'); };
   window.addEventListener('scroll', placeSuggest, { passive: true });
   window.addEventListener('resize', placeSuggest);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', placeSuggest);
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', placeSuggest); window.visualViewport.addEventListener('scroll', placeSuggest); }
   window.addEventListener('hashchange', hideSuggest);
   const suggestItems = (type, q) => {
     const nq = normAr(q), toks = nq.split(/\s+/).filter(Boolean);
@@ -2390,10 +2397,20 @@ async function viewBrowse(type) {
       else toast('انسخ رابط البحث من شريط العنوان');
     } catch (x) { if (!x || x.name !== 'AbortError') toast('تعذّرت المشاركة، انسخ الرابط من شريط العنوان', true); }
   };
-  const openFilters = () => { ff.classList.add('open');
+  const openFilters = () => {
+    // Portal on phone: panel + backdrop move to <body> top layer.
+    // Inside .browse-results (backdrop-filter/reveal stacking contexts)
+    // the fixed panel could be trapped/clipped, leaving only the
+    // transparent backdrop visible and no filter panel.
+    if (matchMedia('(max-width:900px)').matches) {
+      const bd0 = $('.filters-backdrop');
+      if (bd0 && bd0.parentElement !== document.body) document.body.appendChild(bd0);
+      if (ff.parentElement !== document.body) document.body.appendChild(ff);
+      document.body.classList.add('noscroll');
+    }
+    ff.classList.add('open');
     $('#ft')?.setAttribute('aria-expanded', 'true');
     const bd = $('.filters-backdrop'); if (bd) bd.hidden = false;
-    if (matchMedia('(max-width:900px)').matches) document.body.classList.add('noscroll');
     syncCustomSelects(ff); };
   const ftBtn = $('#ft');
   if (ftBtn) ftBtn.onclick = () => { ff.classList.contains('open') ? closeFilters() : openFilters(); };
@@ -2931,6 +2948,9 @@ function viewPrivacy() {
 // ===== الراوتر =====
 function route() {
   if (!IS_HOME) return;
+  // Clean any portalled filter panel/backdrop from the previous view
+  document.querySelectorAll('body > .filters, body > .filters-backdrop').forEach(el => el.remove());
+  document.body.classList.remove('noscroll');
   const h = (location.hash || '#/').replace('#/', '').split('?')[0]; markNav(); scrollTo({ top: 0, left: 0, behavior: 'auto' });
   closeExpand(true);
   const done = () => h === 'real-estate' ? viewBrowse('real_estate') : h === 'cars' ? viewBrowse('car') : h === 'add' ? viewAdd() : h.startsWith('edit/') ? viewAdd({ type: h.split('/')[1] === 'car' ? 'car' : 'real_estate', id: h.split('/')[2] }) : h === 'compare' ? viewCompare() : h === 'admin' ? viewAdmin() : h === 'account' ? viewAccount() : h === 'account/favs' ? viewAccount('favs') : h === 'account/settings' ? viewAccount('settings') : h === 'account/profile' ? viewAccount('profile') : h === 'account/support' ? viewAccount('support') : h === 'account/mine' ? viewAccount('mine') : (h === 'messages' || h === 'account/inbox') ? viewAccount('inbox') : (h === 'privacy' || h === 'terms') ? viewPrivacy() : viewHome();

@@ -6220,3 +6220,42 @@ html[data-theme="dark"] .how-chev::before{border-color:#8FD8C4!important}
 html[data-theme="dark"] .how-panel .step{background:#17191C!important;border-color:#2C3036!important;color:#F2EFE6!important}
 html[data-theme="dark"] .how-panel .step p{color:#B4B8B2!important}
 html[data-theme="dark"] .how-panel .step .ic{color:#35B493!important}
+
+/* v41: suggestions box exactly matches the search box (width/edges/
+   curvature set in JS from .sbox); smooth, no side mismatch */
+.hero-suggest{box-sizing:border-box;margin:0;transform-origin:top center;
+  animation:sugIn .16s var(--ease,ease)}
+@keyframes sugIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.hero-suggest{animation:none}}
+/* v41: dark top bar — no gray box behind عقارات/سيارات, button only.
+   The .nav container had a dark panel background and the active link
+   an ivory pill; both are now fully transparent in dark (orange
+   underline + text colour still mark the active section). */
+html[data-theme="dark"] .top .nav{background:transparent!important;background-image:none!important;
+  border:0!important;box-shadow:none!important}
+html[data-theme="dark"] .top .nav a,html[data-theme="dark"] .top .nav a:hover,
+html[data-theme="dark"] .top .nav a.on{background:transparent!important;background-image:none!important;
+  border:0!important;box-shadow:none!important}
+html[data-theme="dark"] .top .nav a{color:rgba(242,239,230,.82)!important}
+html[data-theme="dark"] .top .nav a:hover,html[data-theme="dark"] .top .nav a.on{color:#FFF8EC!important}
+
+/* v41b: filter sheet actually shows — portalled to <body>, solid
+   panel (never transparent), small, below top bar, above tab bar,
+   suitable translucent backdrop */
+body > .filters-backdrop{position:fixed!important;left:0;right:0;bottom:0;
+  top:var(--topbar-clear)!important;z-index:10010!important;
+  background:rgba(3,25,22,.48)!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+html[data-theme="dark"] body > .filters-backdrop{background:rgba(0,0,0,.62)!important}
+@media (max-width:900px){
+  body > .filters.open{display:grid!important;position:fixed!important;z-index:10020!important;
+    inset-inline:14px!important;top:auto!important;
+    bottom:calc(82px + env(safe-area-inset-bottom))!important;
+    max-height:min(58dvh,520px,calc(100dvh - var(--topbar-clear) - 96px - env(safe-area-inset-bottom)))!important;
+    overflow-y:auto!important;overscroll-behavior:contain;
+    background:#FFFEFA!important;background-image:none!important;opacity:1!important;
+    border:1px solid var(--line,#DCE8E2)!important;border-radius:20px!important;
+    padding:12px 12px calc(12px + env(safe-area-inset-bottom))!important;gap:7px!important;
+    box-shadow:0 34px 80px -28px rgba(3,47,43,.8)!important;backdrop-filter:none!important}
+  html[data-theme="dark"] body > .filters.open{background:#1B1E23!important;color:#F2EFE6!important;border-color:#2C3036!important}
+  body > .filters:not(.open){display:none!important}
+}
