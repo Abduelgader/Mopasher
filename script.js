@@ -1176,7 +1176,7 @@ function starsDisplayHTML(avg, size = 'sm') {
 function ratingInlineHTML(it) {
   const k = it.type + ':' + it.id, r = S.ratings[k] || { avg: 0, cnt: 0 };
   return `<div class="rate-line" data-rate-line="${k}">
-    <button type="button" class="rate-btn" data-rate-open="${k}" aria-label="قيّم ${esc(it.title)}">${ico('star')}<span>قيّم</span></button>
+    <button type="button" class="rate-btn star-open-btn" data-rate-open="${k}" aria-label="قيّم ${esc(it.title)}" title="قيّم">${ico('star')}<span class="rate-btn-label">قيّم</span></button>
     <button type="button" class="rate-avg rate-stars-btn" data-rate-open="${k}" data-rate-avg="${k}" aria-label="قيّم ${esc(it.title)}">${r.cnt ? `${starsDisplayHTML(r.avg, 'sm')}<b>${r.avg}</b><span class="rate-count">(${r.cnt})</span>` : `${starsDisplayHTML(0, 'sm')}<span class="no-rate">لا تقييمات بعد</span>`}</button>
   </div>`;
 }

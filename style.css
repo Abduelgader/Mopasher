@@ -4133,3 +4133,123 @@ body.app-ready #view{animation:pageIn .42s var(--ease) both}
 @media (max-width:900px){
   .card .price .price-value{white-space:nowrap!important;overflow-wrap:normal!important}
 }
+
+/* ============================================================
+   FINAL v9 — phone card details only.
+   Layout order/columns from v8 are preserved: large 1, medium 2,
+   strip 1. Preview sits beside a single star button in the text
+   footer (never over the rating); views return as a tiny eye+count
+   in the photo's bottom corner in every phone layout; specs are
+   plain text, not button-like chips. Desktop unchanged.
+   ============================================================ */
+@media (max-width:900px){
+  /* Preview: icon-only, in the footer next to the star button. */
+  .card .thumb .hover-cta{display:none!important}
+  .card .hover-cta--inline{
+    display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    width:24px!important;height:24px!important;min-height:24px!important;
+    padding:0!important;border-radius:50%!important;flex:none!important;
+  }
+  .card .hover-cta--inline .ic{width:12px!important;height:12px!important}
+  .card .preview-label{display:none!important}
+  .card .card-foot{
+    display:flex!important;align-items:center!important;flex-wrap:nowrap!important;
+    justify-content:flex-start!important;gap:4px!important;
+    margin-top:auto!important;min-width:0!important;
+  }
+
+  /* Rating: full stars + score, then one small star button that
+     opens the rating window, immediately before the preview icon. */
+  .card .rate-line{
+    display:flex!important;align-items:center!important;flex-wrap:nowrap!important;
+    gap:4px!important;min-width:0!important;margin-top:0!important;
+    padding-top:0!important;border-top:0!important;flex:none!important;
+  }
+  .card .rate-avg{
+    order:1!important;display:inline-flex!important;align-items:center!important;
+    gap:3px!important;flex:none!important;min-width:0!important;
+    overflow:visible!important;text-overflow:clip!important;white-space:nowrap!important;
+  }
+  .card .rate-avg .stars{flex:none!important;white-space:nowrap!important;overflow:visible!important}
+  .card .rate-btn.star-open-btn{
+    order:2!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    width:22px!important;height:22px!important;min-width:22px!important;
+    padding:0!important;border-radius:50%!important;flex:none!important;
+  }
+  .card .rate-btn .rate-btn-label{display:none!important}
+  .card .rate-btn.star-open-btn .ic{width:12px!important;height:12px!important}
+  .card--grid .rate-avg .stars{font-size:.72rem!important;letter-spacing:-1px!important}
+  .card--medium .rate-avg .stars,.grid.list .rate-avg .stars{font-size:.66rem!important;letter-spacing:-1.5px!important}
+  .card .rate-avg b{font-size:.68rem!important;flex:none!important}
+  .card .rate-avg .no-rate{display:none!important}
+  .card--medium .rate-avg .rate-count,.grid.list .rate-avg .rate-count{display:none!important}
+
+  /* Strip footer order: price, stars+score, star button, preview. */
+  .grid.list .list-bottom{
+    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+    gap:4px!important;min-width:0!important;
+  }
+  .grid.list .list-bottom .price{order:1!important;flex:1 1 auto!important;min-width:0!important}
+  .grid.list .list-meta{order:2!important;flex:none!important;margin-inline-start:0!important}
+  .grid.list .list-bottom .hover-cta--inline{order:3!important}
+  .grid.list .rate-line--list{justify-content:flex-start!important}
+
+  /* Views: very tiny eye + count, bottom corner of the photo,
+     in large, medium and strip alike. */
+  .card .thumb .views-badge,.account-li-media .views-badge{
+    display:inline-flex!important;align-items:center!important;gap:2px!important;
+    right:5px!important;left:auto!important;bottom:5px!important;top:auto!important;
+    transform:none!important;z-index:6!important;
+    font-size:.5rem!important;line-height:1.15!important;font-weight:700!important;
+    padding:1px 4px!important;border-radius:999px!important;
+    background:rgba(3,47,43,.52)!important;color:#FFF8EC!important;
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+    pointer-events:none!important;
+  }
+  .card .thumb .views-badge .ic,.account-li-media .views-badge .ic{
+    display:inline-block!important;width:9px!important;height:9px!important;flex:none!important;
+  }
+  .card .thumb .photo-dots{bottom:6px!important}
+
+  /* Specs: plain writing only — no chip frame/background/icon —
+     on their own line, never covering the location or text below. */
+  .card .specs{
+    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+    gap:3px 6px!important;min-height:0!important;overflow:hidden!important;
+    padding-top:0!important;border-top:0!important;background:transparent!important;
+  }
+  .card .specs span{
+    display:inline-flex!important;align-items:center!important;white-space:nowrap!important;
+    background:transparent!important;border:0!important;border-radius:0!important;
+    padding:0!important;box-shadow:none!important;color:var(--mut)!important;
+  }
+  .card .specs span .ic{display:none!important}
+  .card .specs span+span::before{content:"·";margin-inline-end:6px;opacity:.65}
+  .card--grid .specs{font-size:.72rem!important}
+  .card--medium .specs{font-size:.66rem!important}
+  .grid.list .list-middle{display:grid!important;gap:1px!important;min-width:0!important}
+  .grid.list .list-middle .loc{
+    display:flex!important;align-items:flex-start!important;gap:3px!important;
+    font-size:.66rem!important;line-height:1.25!important;
+    white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+  }
+  .grid.list .list-middle .loc .ic{width:10px!important;height:10px!important;flex:none!important;margin-top:1px}
+  .grid.list .list-specs{font-size:.62rem!important}
+  .grid.list .cb--list{justify-content:space-between!important;padding-top:5px!important;padding-bottom:5px!important}
+
+  /* Favorites in the account use the same corrected card system
+     and the same phone columns as browse. */
+  .account-favs:not(.medium):not(.list){grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+  .account-favs.medium{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .account-favs.list{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+}
+@media (max-width:360px){
+  .card--medium .rate-avg .stars,.grid.list .rate-avg .stars{font-size:.6rem!important}
+  .card .rate-btn.star-open-btn{width:21px!important;height:21px!important;min-width:21px!important}
+  .card .hover-cta--inline{width:22px!important;height:22px!important;min-height:22px!important}
+  .card .thumb .views-badge{font-size:.47rem!important;padding:1px 3px!important}
+}
+@media (max-width:900px){
+  .card .closed-line{font-size:.66rem!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;flex:1 1 auto!important;min-width:0!important}
+  .grid.list .closed-line{display:none!important}
+}
