@@ -2962,7 +2962,7 @@ body{
     radial-gradient(rgba(7,94,84,.10) 1px,transparent 1.35px),
     linear-gradient(180deg,#F7F1E4 0%,#FFFEFA 42%,#F1EBDD 100%);
   background-size:auto,auto,48px 48px,28px 28px,auto;
-  background-attachment:fixed,fixed,fixed,fixed,scroll;
+  background-attachment:scroll,scroll,scroll,scroll,scroll;
 }
 .page,.sec,.account-page,.browse-page{position:relative}
 .page::before,.sec:not(.home-sec)::before{
@@ -5481,3 +5481,49 @@ html[data-theme="dark"] .set-seg button.on{background:var(--grad-brand);color:#F
 /* v31: camera/gallery source buttons */
 .photo-src{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .photo-src .btn{cursor:pointer}
+
+/* ===== v33: top bar visible petrol, true dark mode, fab arrow only ===== */
+.top{background:radial-gradient(rgba(255,248,236,.13) 1px,transparent 1.4px) 0 0/18px 18px,linear-gradient(125deg,#043F3A 0%,#075E54 58%,#0A7A6B 100%)!important;color:#FFF8EC!important;border:1px solid rgba(255,248,236,.22)!important;box-shadow:0 16px 36px -18px rgba(4,63,58,.65),inset 0 -3px 0 rgba(240,100,35,.85)!important}
+.top .logo,.top .logo *{color:#FFF8EC!important}
+.top .nav a{color:rgba(255,248,236,.9)!important}
+.top .acts .btn{color:#FFF8EC!important;opacity:1!important;visibility:visible!important}
+.top .acts .btn-o,.top .acts .lang-btn,.top .acts .account-btn,.top .acts .logout-btn{background:rgba(255,248,236,.16)!important;border:1px solid rgba(255,248,236,.45)!important;color:#FFF8EC!important}
+.top .acts .btn-o:hover,.top .acts .lang-btn:hover{background:rgba(255,248,236,.28)!important;color:#fff!important}
+.top .acts .btn-p,.top .acts .reg-btn{background:#FFF8EC!important;color:#043F3A!important;border-color:transparent!important}
+.top .acts .add-btn{background:linear-gradient(120deg,#F06423,#FF8A4C)!important;color:#FFF8EC!important;border-color:transparent!important}
+.top .acts .ic,.top .acts svg{color:inherit!important;opacity:1!important}
+@media (max-width:900px){.top .acts .btn{min-height:36px!important;height:36px!important;padding:6px 9px!important;font-size:.78rem!important}.top .acts .add-btn,.top .acts .logout-btn,.top .acts .account-btn{width:36px!important;padding:0!important}}
+/* Floating arrow: circle + arrow only, inside screen above bottom nav */
+#fab{width:46px!important;height:46px!important;min-width:46px!important;padding:0!important;border-radius:50%!important;display:grid!important;place-items:center!important;inset-inline-end:16px!important;inset-inline-start:auto!important;bottom:calc(96px + env(safe-area-inset-bottom))!important;overflow:hidden!important}
+#fab span{display:none!important}
+#fab .ic,#fab svg{width:20px!important;height:20px!important;margin:0!important}
+/* Permission buttons: clear, tappable, themed */
+.set-seg [data-perm],.set-seg #openAppSettingsBtn,.set-seg #clearCacheBtn{min-height:42px;padding:9px 16px;border-radius:999px;border:1px solid var(--brand-2);background:var(--brand-t);color:var(--brand-d);font-weight:800;cursor:pointer}
+.set-seg [data-perm]:active,.set-seg #openAppSettingsBtn:active{transform:scale(.97)}
+/* True dark mode: black/dark everywhere, ivory text, orange/green accents */
+html[data-theme="dark"]{--bg:#000000;--surface:#0C1412;--ink:#FFF8EC;--mut:#B9CFC7;--line:#23423A;--brand:#12A18C;--brand-d:#BFE3D9;--brand-2:#12A18C;--brand-t:#10251F;--hot-t:#331B0E;--pop-t:#10251F;color-scheme:dark}
+html[data-theme="dark"] body{background:#000!important;color:var(--ink)!important}
+html[data-theme="dark"] main,html[data-theme="dark"] section,html[data-theme="dark"] .sec,html[data-theme="dark"] .wrap{background-color:transparent;color:var(--ink)}
+html[data-theme="dark"] .box,html[data-theme="dark"] .card,html[data-theme="dark"] .panel,html[data-theme="dark"] .mc,html[data-theme="dark"] .empty,html[data-theme="dark"] .li,html[data-theme="dark"] .account-tabs,html[data-theme="dark"] .account-hero,html[data-theme="dark"] .profile-card,html[data-theme="dark"] .step,html[data-theme="dark"] .chat-list,html[data-theme="dark"] .chat-shell,html[data-theme="dark"] .cmp,html[data-theme="dark"] .expand-panel,html[data-theme="dark"] .rate-box,html[data-theme="dark"] .auth-mc,html[data-theme="dark"] .settings-card,html[data-theme="dark"] .set-row,html[data-theme="dark"] .account-section-head,html[data-theme="dark"] .bar,html[data-theme="dark"] .toolbar,html[data-theme="dark"] .filters,html[data-theme="dark"] .filter-panel,html[data-theme="dark"] .browse-tools,html[data-theme="dark"] .detail-box,html[data-theme="dark"] .seller-box,html[data-theme="dark"] .support-item,html[data-theme="dark"] .terms-body,html[data-theme="dark"] .modal .mc,html[data-theme="dark"] .sheet,html[data-theme="dark"] .drawer{background:#0C1412!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .set-row{background:#0A100E!important}
+html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3,html[data-theme="dark"] h4,html[data-theme="dark"] b,html[data-theme="dark"] label{color:var(--ink)}
+html[data-theme="dark"] p,html[data-theme="dark"] small,html[data-theme="dark"] .mut,html[data-theme="dark"] .sub{color:var(--mut)}
+html[data-theme="dark"] .in,html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#050807!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#8FA8A0!important}
+html[data-theme="dark"] .btn-o{background:#0C1412!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .btn-p{background:linear-gradient(120deg,#F06423,#FF8A4C)!important;color:#FFF8EC!important}
+html[data-theme="dark"] .chip,html[data-theme="dark"] .badge,html[data-theme="dark"] .active-filter{background:#10251F!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .app-tabbar{background:rgba(5,10,8,.97)!important;border-color:var(--line)!important;color:var(--mut)!important}
+html[data-theme="dark"] .app-tabbar a{color:var(--mut)!important}
+html[data-theme="dark"] .app-tabbar a.on{color:#FF9A5C!important;background:#10251F!important}
+html[data-theme="dark"] .foot{background:#000!important;color:var(--mut)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .chat-thread{background-color:#050807!important}
+html[data-theme="dark"] .chat-search,html[data-theme="dark"] .chat-composer,html[data-theme="dark"] .chat-head{background:#0C1412!important;color:var(--ink)!important}
+html[data-theme="dark"] .chat-bubble{background:#14332B!important;color:var(--ink)!important}
+html[data-theme="dark"] .toast{background:#14332B!important;color:#FFF8EC!important}
+html[data-theme="dark"] .set-seg button{background:#050807!important;color:var(--ink)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .set-seg button.on{background:linear-gradient(120deg,#075E54,#0A7A6B)!important;color:#FFF8EC!important}
+html[data-theme="dark"] .set-seg [data-perm],html[data-theme="dark"] .set-seg #openAppSettingsBtn,html[data-theme="dark"] .set-seg #clearCacheBtn{background:#10251F!important;color:#BFE3D9!important;border-color:#12A18C!important}
+html[data-theme="dark"] .set-cache-size{color:#FF9A5C!important}
+html[data-theme="dark"] table{background:#0C1412!important;color:var(--ink)!important}
+html[data-theme="dark"] .loader{background:#000!important;color:var(--ink)!important}
