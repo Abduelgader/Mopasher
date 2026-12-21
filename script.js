@@ -10,6 +10,7 @@ const DEMO = !sb;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const IC = {
+  home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22v-8h6v8"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   building: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/>',
   car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
@@ -726,6 +727,13 @@ function chrome() {
     <div class="modal auth-modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="amT"><div class="mc auth-mc">
       <header><div class="auth-brand">${logo}<div><h2 id="amT"></h2><p id="amSub">من البائع إلى المشتري، بدون وسيط</p></div></div><button class="x" id="amX" aria-label="إغلاق">${ico('x')}</button></header>
       <form id="authForm" novalidate></form><div class="sw" id="amSw"></div></div></div>
+    <nav class="app-tabbar" aria-label="التنقل الرئيسي">
+      <a href="${BASE || 'index.html'}#/" data-app-nav="home">${ico('home')}<span>الرئيسية</span></a>
+      <a href="${BASE}#/real-estate" data-app-nav="real-estate">${ico('building')}<span>عقارات</span></a>
+      <a href="${BASE}#/cars" data-app-nav="cars">${ico('car')}<span>سيارات</span></a>
+      <a href="${BASE}#/account/favs" data-app-nav="favs">${ico('heart')}<span>المفضلة</span>${S.favs.size ? `<b>${S.favs.size}</b>` : ''}</a>
+      <a href="${BASE}#/account" data-app-nav="account">${ico('user')}<span>حسابي</span>${S.unread ? `<b>${S.unread}</b>` : ''}</a>
+    </nav>
     <div id="cmpbar"></div>
     <div class="toasts" aria-live="polite"></div>
     <div id="progress"><i></i></div>
@@ -736,11 +744,26 @@ function chrome() {
   $('#burger').onclick = () => { const nav = $('#nav'), open = nav.classList.toggle('open'); $('#burger').setAttribute('aria-expanded', open); $('#burger').innerHTML = ico(open ? 'x' : 'menu'); };
   if ($('#loginBtn')) { $('#loginBtn').onclick = () => openAuth('login'); $('#regBtn').onclick = () => openAuth('register'); }
   if ($('#logout')) $('#logout').onclick = async () => { await sb.auth.signOut(); toast('تم تسجيل الخروج'); if (IS_HOME) location.hash = '#/'; };
+  $$('[data-app-nav]').forEach(a => a.onclick = e => {
+    if (S.user || !['favs','account'].includes(a.dataset.appNav)) return;
+    e.preventDefault();
+    const target = a.getAttribute('href');
+    requireAuth(() => { location.href = target; });
+  });
   $('#amX').onclick = closeAuth; $('#authModal').onclick = e => { if (e.target.id === 'authModal') closeAuth(); };
   if (!chrome._k) { chrome._k = true; document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAuth(); }); }
   markNav(); renderCmpBar();
 }
-function markNav() { const h = location.hash; $$('[data-nav]').forEach(a => a.classList.toggle('on', IS_HOME && h.startsWith('#/' + a.dataset.nav))); }
+function markNav() {
+  const h = location.hash || '#/';
+  $$('[data-nav]').forEach(a => a.classList.toggle('on', IS_HOME && h.startsWith('#/' + a.dataset.nav)));
+  $$('[data-app-nav]').forEach(a => {
+    const k = a.dataset.appNav;
+    const on = IS_HOME && (k === 'home' ? (h === '#/' || h === '#' || h === '') : k === 'favs' ? h.startsWith('#/account/favs') : k === 'account' ? (h.startsWith('#/account') && !h.startsWith('#/account/favs')) : h.startsWith('#/' + k));
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
 
 
 let turnstileToken = '', turnstileWidget = null;
@@ -1034,6 +1057,7 @@ function card(it) {
   const btnFav = closed ? '' : `<button type="button" class="fav ${on ? 'on' : ''}" data-fav="${k}" aria-pressed="${on}" aria-label="المفضلة">${ico('heart')}</button>`;
   const btnCmp = closed ? '' : `<button type="button" class="cmpb ${cm ? 'on' : ''}" data-cmp="${k}" aria-pressed="${cm}" aria-label="أضف للمقارنة" title="قارن">${ico('cmp')}</button>`;
   const btnPrev = `<button type="button" class="hover-cta" data-expand="${k}" aria-label="معاينة سريعة">${ico('expand')}معاينة</button>`;
+  const btnPrevInline = `<button type="button" class="hover-cta hover-cta--inline" data-expand="${k}" aria-label="معاينة سريعة">${ico('expand')}معاينة</button>`;
   const rate = closed ? `<div class="rate-line closed-line"><span>${ico('check')}${closedLabel(it)} · سيختفي خلال يوم</span></div>` : ratingInlineHTML(it);
   const seal = sealHTML(it);
   const rateBlock = lay === 'list'
@@ -1057,6 +1081,7 @@ function card(it) {
         </div>
         <div class="list-bottom">
           <div class="price">${price(it)}</div>
+          ${btnPrevInline}
           <div class="list-meta">${rateBlock}</div>
         </div>
       </div></a>`;
@@ -1075,7 +1100,7 @@ function card(it) {
       </div>
       <div class="loc">${ico('pin')}${esc(it.location)}</div>
       <div class="specs">${specHTML(it)}</div>
-      ${rateBlock}
+      <div class="card-foot">${rateBlock}${btnPrevInline}</div>
       ${extraSpecs(it)}
     </div></a>`;
 }
@@ -1563,6 +1588,7 @@ function viewHome() {
   const gridCls = S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : '';
   $('#view').innerHTML = `
   <section class="hero"><div class="wrap"><div>
+    <div class="hero-brand">${logo}<span><b>مباشر</b><small>من المالك إليك</small></span></div>
     <h1>من البائع إلى المشتري، بدون وسيط</h1>
     <p class="lead">اعرض عقارك أو سيارتك، أو تصفّح العروض وتواصل مع صاحبها مباشرة. بلا عمولات ولا انتظار.</p>
     <div class="seg" role="tablist"><button class="on" data-seg="real-estate">${ico('building')}عقارات</button><button data-seg="cars">${ico('car')}سيارات</button></div>
@@ -1851,9 +1877,9 @@ async function viewAdd(edit) {
 const CUR_OPTS = () => Object.fromEntries(Object.entries(CUR).map(([k, v]) => [k, `${v} (${k})`]));
 
 // ===== حسابي =====
-async function viewAccount() {
+async function viewAccount(initialTab = 'mine') {
   if (!S.user) return viewAdd();
-  let tab = 'mine';
+  let tab = ['mine','favs','inbox','profile'].includes(initialTab) ? initialTab : 'mine';
   const displayName = S.user.user_metadata?.full_name || S.user.user_metadata?.name || S.user.email || 'مستخدم مباشر';
   const initials = String(displayName).trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('') || 'م';
   const tabs = () => `<nav class="tabs account-tabs" aria-label="أقسام حسابي">
@@ -2117,7 +2143,7 @@ function route() {
   if (!IS_HOME) return;
   const h = (location.hash || '#/').replace('#/', '').split('?')[0]; markNav(); scrollTo({ top: 0, left: 0, behavior: 'auto' });
   closeExpand(true);
-  const done = () => h === 'real-estate' ? viewBrowse('real_estate') : h === 'cars' ? viewBrowse('car') : h === 'add' ? viewAdd() : h.startsWith('edit/') ? viewAdd({ type: h.split('/')[1] === 'car' ? 'car' : 'real_estate', id: h.split('/')[2] }) : h === 'compare' ? viewCompare() : h === 'admin' ? viewAdmin() : h === 'account' ? viewAccount() : h === 'privacy' ? viewPrivacy() : viewHome();
+  const done = () => h === 'real-estate' ? viewBrowse('real_estate') : h === 'cars' ? viewBrowse('car') : h === 'add' ? viewAdd() : h.startsWith('edit/') ? viewAdd({ type: h.split('/')[1] === 'car' ? 'car' : 'real_estate', id: h.split('/')[2] }) : h === 'compare' ? viewCompare() : h === 'admin' ? viewAdmin() : h === 'account' ? viewAccount() : h === 'account/favs' ? viewAccount('favs') : h === 'privacy' ? viewPrivacy() : viewHome();
   done(); initUI(); reveal(); renderCmpBar();
 }
 
