@@ -5125,3 +5125,16 @@ body.app-ready #view{animation:pageIn .42s var(--ease) both}
   .grid.list .card--list .list-bottom .price{font-size:.76rem!important}
   .grid.list .card--list .rate-avg .stars{font-size:.58rem!important}
 }
+
+/* v19: loader car is the exact logo image, not a redrawn car */
+.loader-car-img{position:absolute;left:50%;bottom:14px;width:104px;height:104px;margin-left:-52px;border-radius:24%;opacity:0;filter:drop-shadow(0 14px 22px rgba(0,0,0,.3));animation:loaderCarImg 3.8s var(--ease) infinite}
+@keyframes loaderCarImg{0%{opacity:0;transform:translateX(-150px) translateY(2px) scale(.82)}10%{opacity:1}42%{opacity:1;transform:translateX(0) translateY(0) scale(.9)}50%{opacity:1;transform:translateX(3px) translateY(-2px) scale(.92)}58%,100%{opacity:0;transform:translateX(8px) translateY(0) scale(.86)}}
+@media (prefers-reduced-motion:reduce){.loader-car-img{animation:none;opacity:0}}
+
+/* v19 final polish */
+.hero h1,.sh h2,.logo,.price,.auth-head h2{letter-spacing:normal!important}
+#fab{width:44px!important;height:44px!important;opacity:.92}
+#fab.show{opacity:.92}
+.captcha-box,.turnstile-box{min-height:65px}
+.auth-mc input[type=email]{padding-inline:14px}
+.logout-btn{padding-inline:10px!important}

@@ -726,7 +726,7 @@ function chrome() {
     </nav>
     <div class="acts">
       <a class="btn btn-h add-btn" href="${BASE}#/add" aria-label="أضف إعلانك">${ico('plus')}<span class="hide-m">أضف إعلانك</span></a>
-      ${S.user ? `<a class="btn btn-o" href="${BASE}#/account">${ico('user')}<span class="hide-m">حسابي</span>${S.unread ? `<span class="bdg">${S.unread}</span>` : ''}</a><button class="btn btn-o hide-m" id="logout" aria-label="تسجيل الخروج">${ico('out')}</button>`
+      ${S.user ? `<a class="btn btn-o" href="${BASE}#/account">${ico('user')}<span class="hide-m">حسابي</span>${S.unread ? `<span class="bdg">${S.unread}</span>` : ''}</a><button class="btn btn-o logout-btn" id="logout" aria-label="تسجيل الخروج">${ico('out')}</button>`
         : `<button class="btn btn-o" id="loginBtn">دخول</button><button class="btn btn-p hide-m" id="regBtn">حساب جديد</button>`}
       <button type="button" class="burger" id="burger" aria-label="القائمة" aria-expanded="false" aria-controls="nav">${ico('menu')}</button>
     </div></div></header>`;
@@ -750,7 +750,9 @@ function chrome() {
     <button id="fab" type="button" aria-label="النزول إلى الأسفل">${ico('arrowL')}<span>الأسفل</span></button>
     <div class="modal" id="celebrate" role="dialog" aria-modal="true"><div class="cc"></div></div>
     <canvas id="confetti"></canvas>`;
+  const closeNav = () => { const nav = $('#nav'); if (!nav) return; nav.classList.remove('open'); $('#burger').setAttribute('aria-expanded', 'false'); $('#burger').innerHTML = ico('menu'); };
   $('#burger').onclick = () => { const nav = $('#nav'), open = nav.classList.toggle('open'); $('#burger').setAttribute('aria-expanded', open); $('#burger').innerHTML = ico(open ? 'x' : 'menu'); };
+  $$('#nav a').forEach(a => a.addEventListener('click', closeNav));
   if ($('#loginBtn')) { $('#loginBtn').onclick = () => openAuth('login'); $('#regBtn').onclick = () => openAuth('register'); }
   const headerLogo = $('.top .logo');
   if (headerLogo) headerLogo.addEventListener('click', () => {
@@ -771,6 +773,7 @@ function chrome() {
   markNav(); renderCmpBar();
 }
 function markNav() {
+  const navEl = $('#nav'); if (navEl && navEl.classList.contains('open')) { navEl.classList.remove('open'); const b = $('#burger'); if (b) { b.setAttribute('aria-expanded', 'false'); b.innerHTML = ico('menu'); } }
   const h = location.hash || '#/';
   $$('[data-nav]').forEach(a => a.classList.toggle('on', IS_HOME && h.startsWith('#/' + a.dataset.nav)));
   $$('[data-app-nav]').forEach(a => {
