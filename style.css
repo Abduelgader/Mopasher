@@ -5154,3 +5154,11 @@ body.app-ready #view{animation:pageIn .42s var(--ease) both}
 @keyframes loaderWheelSpin{to{transform:rotate(360deg)}}
 @keyframes loaderCarIn{0%{opacity:0;transform:translateX(-170px) translateY(2px)}10%{opacity:1}42%{opacity:1;transform:translateX(0) translateY(0)}50%{opacity:1;transform:translateX(3px) translateY(-2px)}58%,100%{opacity:0;transform:translateX(8px) translateY(0)}}
 @media (prefers-reduced-motion:reduce){.loader-wheel{animation:none}}
+
+/* v23 final loader: house + logo car only, no final logo */
+.loader-scene{position:relative;width:min(360px,92vw);height:220px;overflow:hidden}
+.loader-house-one{position:absolute;left:50%;bottom:78px;margin-left:-82px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+.loader-road-line{position:absolute;left:6%;right:6%;bottom:24px;height:4px;border-radius:99px;background:linear-gradient(90deg,transparent,#F06423,transparent);opacity:.85}
+.loader-car-final{position:absolute;left:50%;bottom:26px;width:240px;margin-left:-120px;filter:drop-shadow(0 14px 20px rgba(0,0,0,.35));animation:loaderDriveFinal 3.8s cubic-bezier(.22,.8,.24,1) infinite}
+@keyframes loaderDriveFinal{0%{opacity:0;transform:translateX(190px) translateY(3px)}14%{opacity:1}46%{opacity:1;transform:translateX(0) translateY(0)}54%{transform:translateX(-4px) translateY(-2px)}62%,82%{opacity:1;transform:translateX(0)}94%,100%{opacity:0;transform:translateX(-12px)}}
+@media (prefers-reduced-motion:reduce){.loader-car-final{animation:none;opacity:1}}
