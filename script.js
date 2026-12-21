@@ -1056,8 +1056,8 @@ function card(it) {
   const closed = isClosedListing(it);
   const btnFav = closed ? '' : `<button type="button" class="fav ${on ? 'on' : ''}" data-fav="${k}" aria-pressed="${on}" aria-label="المفضلة">${ico('heart')}</button>`;
   const btnCmp = closed ? '' : `<button type="button" class="cmpb ${cm ? 'on' : ''}" data-cmp="${k}" aria-pressed="${cm}" aria-label="أضف للمقارنة" title="قارن">${ico('cmp')}</button>`;
-  const btnPrev = `<button type="button" class="hover-cta" data-expand="${k}" aria-label="معاينة سريعة">${ico('expand')}معاينة</button>`;
-  const btnPrevInline = `<button type="button" class="hover-cta hover-cta--inline" data-expand="${k}" aria-label="معاينة سريعة">${ico('expand')}معاينة</button>`;
+  const btnPrev = `<button type="button" class="hover-cta" data-expand="${k}" aria-label="معاينة سريعة" title="معاينة">${ico('expand')}<span class="preview-label">معاينة</span></button>`;
+  const btnPrevInline = `<button type="button" class="hover-cta hover-cta--inline" data-expand="${k}" aria-label="معاينة سريعة" title="معاينة">${ico('expand')}<span class="preview-label">معاينة</span></button>`;
   const rate = closed ? `<div class="rate-line closed-line"><span>${ico('check')}${closedLabel(it)} · سيختفي خلال يوم</span></div>` : ratingInlineHTML(it);
   const seal = sealHTML(it);
   const rateBlock = lay === 'list'
@@ -1177,7 +1177,7 @@ function ratingInlineHTML(it) {
   const k = it.type + ':' + it.id, r = S.ratings[k] || { avg: 0, cnt: 0 };
   return `<div class="rate-line" data-rate-line="${k}">
     <button type="button" class="rate-btn" data-rate-open="${k}" aria-label="قيّم ${esc(it.title)}">${ico('star')}<span>قيّم</span></button>
-    <span class="rate-avg" data-rate-avg="${k}">${r.cnt ? `${starsDisplayHTML(r.avg, 'sm')}<b>${r.avg}</b>(${r.cnt})` : '<span class="no-rate">لا تقييمات بعد</span>'}</span>
+    <button type="button" class="rate-avg rate-stars-btn" data-rate-open="${k}" data-rate-avg="${k}" aria-label="قيّم ${esc(it.title)}">${r.cnt ? `${starsDisplayHTML(r.avg, 'sm')}<b>${r.avg}</b><span class="rate-count">(${r.cnt})</span>` : `${starsDisplayHTML(0, 'sm')}<span class="no-rate">لا تقييمات بعد</span>`}</button>
   </div>`;
 }
 
@@ -1188,7 +1188,7 @@ function itByKey(type, id) {
 function refreshRatingUI(type, id) {
   const k = type + ':' + id, r = S.ratings[k] || { avg: 0, cnt: 0 };
   $$(`[data-rate-avg="${k}"]`).forEach(el => {
-    el.innerHTML = r.cnt ? `${starsDisplayHTML(r.avg, 'sm')}<b>${r.avg}</b>(${r.cnt})` : '<span class="no-rate">لا تقييمات بعد</span>';
+    el.innerHTML = r.cnt ? `${starsDisplayHTML(r.avg, 'sm')}<b>${r.avg}</b><span class="rate-count">(${r.cnt})</span>` : `${starsDisplayHTML(0, 'sm')}<span class="no-rate">لا تقييمات بعد</span>`;
   });
   $$(`[data-rate-detail="${k}"]`).forEach(el => { el.innerHTML = ratingDetailInner(itByKey(type, id), k); });
   if (window.__detailRatingKey === k) renderDetailRating(type, id);
@@ -1570,6 +1570,10 @@ function setLayout(layout) {
   if (res) {
     res.classList.remove('list','medium');
     if (layout !== 'grid') res.classList.add(layout);
+    // Card markup is layout-specific (strip vs grid/medium), so a
+    // container-class swap alone leaves stale duplicate controls.
+    // Re-render browse cards exactly as a fresh reload would.
+    if (typeof S._browseRender === 'function') S._browseRender();
   }
 }
 function bindLayoutControls() {
@@ -1630,7 +1634,7 @@ function viewHome() {
       const k = el.dataset.rateAvg;
       if (S.ratings[k]) {
         const r = S.ratings[k];
-        el.innerHTML = r.cnt ? `${starsDisplayHTML(r.avg, 'sm')}<b>${r.avg}</b>(${r.cnt})` : '<span class="no-rate">لا تقييمات بعد</span>';
+        el.innerHTML = r.cnt ? `${starsDisplayHTML(r.avg, 'sm')}<b>${r.avg}</b><span class="rate-count">(${r.cnt})</span>` : `${starsDisplayHTML(0, 'sm')}<span class="no-rate">لا تقييمات بعد</span>`;
       }
     });
   });
@@ -1706,6 +1710,7 @@ async function viewBrowse(type) {
     } else if (more) more.parentElement.hidden = true;
     reveal($('#res'));
   };
+  S._browseRender = render;
   // ===== [جديد] الفلاتر محفوظة في الرابط =====
   const CHIP_KEYS = type === 'real_estate' ? ['deal_type', 'property_type'] : ['condition', 'transmission'];
   const names = new Set([...ff.elements].map(el => el.name).filter(Boolean));

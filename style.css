@@ -3983,3 +3983,153 @@ body.app-ready #view{animation:pageIn .42s var(--ease) both}
   .acts .add-btn,.burger{width:40px!important;height:40px!important}
   .sh h2{font-size:1.22rem}
 }
+
+/* ============================================================
+   FINAL v8 — phone browse columns + tiny non-overlapping controls.
+   Desktop (>=901px) unchanged except the stars button reset below,
+   which preserves its previous inline appearance.
+   ============================================================ */
+.rate-stars-btn{
+  appearance:none;border:0;background:transparent;color:inherit;
+  font:inherit;cursor:pointer;padding:0;margin:0;text-align:inherit;
+}
+@media (max-width:900px){
+  /* Browse columns: large = 1, medium = 2, strip = 1. */
+  .browse-page #res:not(.medium):not(.list){
+    grid-template-columns:minmax(0,1fr)!important;gap:12px!important;
+  }
+  .browse-page #res.medium{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;
+  }
+  .browse-page #res.list{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+  .browse-page .browse-results{padding-bottom:18px!important}
+
+  /* Large phone card: one big product per row. */
+  .browse-page #res:not(.medium):not(.list) .card--grid .thumb{aspect-ratio:16/10!important}
+  .browse-page #res:not(.medium):not(.list) .card--grid .cb{padding:11px 12px!important;gap:5px!important}
+  .browse-page #res:not(.medium):not(.list) .card--grid .price{
+    font-size:clamp(.98rem,5vw,1.12rem)!important;white-space:nowrap!important;
+  }
+  .browse-page #res:not(.medium):not(.list) .card--grid .cb h3{
+    font-size:.98rem!important;line-height:1.4!important;min-height:0!important;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+
+  /* Titles get the room; heart/compare stay tiny beside them. */
+  .card .title-row,.grid.list .list-top{gap:4px!important;min-width:0!important}
+  .card .title-row h3,.grid.list .list-title{flex:1 1 auto!important;min-width:0!important}
+  .card .card-actions{gap:3px!important;flex:none!important}
+  .browse-page #res:not(.medium):not(.list) .card-actions .fav,
+  .browse-page #res:not(.medium):not(.list) .card-actions .cmpb{width:28px!important;height:28px!important}
+  .card--medium .card-actions .fav,.card--medium .card-actions .cmpb,
+  .grid.medium .card .card-actions .fav,.grid.medium .card .card-actions .cmpb,
+  .grid.list .card-actions .fav,.grid.list .card-actions .cmpb{
+    width:23px!important;height:23px!important;min-width:23px!important;padding:0!important;
+  }
+  .card .card-actions .fav .ic,.card .card-actions .cmpb .ic{width:12px!important;height:12px!important}
+  .browse-page #res:not(.medium):not(.list) .card-actions .fav .ic,
+  .browse-page #res:not(.medium):not(.list) .card-actions .cmpb .ic{width:13px!important;height:13px!important}
+
+  /* Medium phone: two calm columns, no squeezed/broken text. */
+  .card--medium .cb{padding:8px!important;gap:3px!important;min-width:0!important}
+  .card--medium .price{
+    font-size:clamp(.74rem,3.7vw,.9rem)!important;line-height:1.3!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  }
+  .card--medium .cb h3{
+    font-size:.8rem!important;line-height:1.35!important;min-height:2.7em!important;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .card--medium .loc{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+  .card--medium .specs{flex-wrap:nowrap!important;overflow:hidden!important;min-height:0!important}
+  .card--medium .specs span{white-space:nowrap!important}
+  .card--medium .specs span:nth-child(n+3){display:none!important}
+
+  /* Preview = eye/expand icon only on phone, never a text pill. */
+  .card .preview-label{display:none!important}
+  .card--grid .thumb .hover-cta{
+    width:28px!important;height:28px!important;min-height:28px!important;
+    padding:0!important;border-radius:50%!important;left:7px!important;bottom:7px!important;
+  }
+  .card--grid .thumb .hover-cta .ic{width:13px!important;height:13px!important}
+  .card--medium .thumb .hover-cta,.grid.list .thumb .hover-cta{display:none!important}
+  .card--medium .hover-cta--inline,.grid.list .hover-cta--inline{
+    display:inline-flex!important;width:24px!important;height:24px!important;min-height:24px!important;
+    padding:0!important;border-radius:50%!important;flex:none!important;
+  }
+  .card--medium .hover-cta--inline .ic,.grid.list .hover-cta--inline .ic{width:12px!important;height:12px!important}
+  .card--grid .hover-cta--inline{display:none!important}
+  .card--medium .thumb .views-badge,.grid.list .thumb .views-badge{display:none!important}
+  .card--grid .thumb .views-badge{right:7px!important;bottom:7px!important;font-size:.62rem!important;padding:2px 6px!important}
+
+  /* Rating = small clickable stars + score only; no «قيّم» pill. */
+  .card .rate-btn{display:none!important}
+  .card .rate-line{flex-wrap:nowrap!important;gap:4px!important;min-width:0!important}
+  .card .rate-stars-btn{
+    display:inline-flex!important;align-items:center!important;gap:3px!important;
+    flex:none!important;min-width:0!important;line-height:1.2!important;
+  }
+  .card .rate-stars-btn .stars{font-size:.74rem!important;letter-spacing:-1px!important;white-space:nowrap!important}
+  .card .rate-stars-btn b{font-size:.7rem!important}
+  .card .rate-stars-btn .rate-count{font-size:.66rem!important;white-space:nowrap!important}
+  .card .rate-stars-btn .no-rate{display:none!important}
+  .card--medium .rate-stars-btn .stars,.grid.list .rate-stars-btn .stars{font-size:.68rem!important}
+  .card--medium .rate-stars-btn .rate-count,.grid.list .rate-stars-btn .rate-count{display:none!important}
+  .card--medium .card-foot{
+    display:flex!important;align-items:center!important;flex-wrap:nowrap!important;
+    justify-content:space-between!important;gap:5px!important;margin-top:auto!important;min-width:0!important;
+  }
+  .card--medium .card-foot .rate-line{flex:0 1 auto!important;min-width:0!important;margin-top:0!important}
+
+  /* Strip phone: one ordered row, controls inside the text area. */
+  .grid.list .card{min-height:104px!important;height:104px!important}
+  .grid.list .thumb{flex-basis:32%!important;width:32%!important;min-height:104px!important;height:104px!important}
+  .grid.list .cb--list{
+    min-height:104px!important;height:104px!important;
+    margin-right:-28px!important;padding:6px 36px 6px 7px!important;gap:2px!important;overflow:hidden!important;
+  }
+  .grid.list .list-title{font-size:.79rem!important;white-space:nowrap!important;text-overflow:ellipsis!important}
+  .grid.list .list-middle .loc{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+  .grid.list .list-specs{flex-wrap:nowrap!important;overflow:hidden!important}
+  .grid.list .list-specs span:nth-child(n+3){display:none!important}
+  .grid.list .list-bottom{
+    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+    gap:5px!important;min-width:0!important;
+  }
+  .grid.list .list-bottom .price{
+    flex:1 1 auto!important;min-width:0!important;
+    font-size:clamp(.74rem,3.8vw,.88rem)!important;white-space:nowrap!important;
+    overflow:hidden!important;text-overflow:ellipsis!important;
+  }
+  .grid.list .list-meta{flex:none!important;margin-inline-start:0!important;min-width:0!important}
+  .grid.list .rate-line--list{flex-wrap:nowrap!important;justify-content:flex-end!important}
+
+  /* Sold/rented badge sits below the top badge row, never over it. */
+  .card .thumb .closed-badge{
+    top:36px!important;bottom:auto!important;left:6px!important;right:auto!important;
+    font-size:.6rem!important;padding:2px 7px!important;z-index:7!important;
+  }
+  .grid.list .thumb .closed-badge{top:33px!important;left:5px!important}
+  .card .thumb .seal{top:6px!important;left:6px!important}
+  .card .thumb .tag{top:6px!important;right:6px!important}
+
+  /* Floating action + bottom nav clearance. */
+  body{padding-bottom:calc(98px + env(safe-area-inset-bottom))!important}
+  .foot{padding-bottom:calc(122px + env(safe-area-inset-bottom))!important}
+  #fab{
+    bottom:calc(94px + env(safe-area-inset-bottom))!important;
+    inset-inline-end:10px!important;height:34px!important;min-height:34px!important;
+    padding:0 10px!important;font-size:.72rem!important;opacity:.94!important;
+  }
+  body:has(.cmpbar) #fab{bottom:calc(160px + env(safe-area-inset-bottom))!important}
+}
+@media (max-width:360px){
+  .grid.list .card{min-height:100px!important;height:100px!important}
+  .grid.list .thumb{flex-basis:31%!important;width:31%!important;min-height:100px!important;height:100px!important}
+  .grid.list .cb--list{min-height:100px!important;height:100px!important;margin-right:-25px!important;padding-right:32px!important}
+  .card--medium .cb{padding:7px!important}
+  .card--medium .cb h3{font-size:.76rem!important}
+}
+@media (max-width:900px){
+  .card .price .price-value{white-space:nowrap!important;overflow-wrap:normal!important}
+}
