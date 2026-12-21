@@ -2065,7 +2065,7 @@ const CUR_OPTS = () => Object.fromEntries(Object.entries(CUR).map(([k, v]) => [k
 // ===== حسابي =====
 async function viewAccount(initialTab = 'mine') {
   if (!S.user) return viewAdd();
-  let tab = ['mine','favs','inbox','profile'].includes(initialTab) ? initialTab : 'mine';
+  let tab = ['mine','favs','inbox','profile','support'].includes(initialTab) ? initialTab : 'mine';
   const displayName = S.user.user_metadata?.full_name || S.user.user_metadata?.name || S.user.email || 'مستخدم مباشر';
   const initials = String(displayName).trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('') || 'م';
   const tabs = () => `<nav class="tabs account-tabs" aria-label="أقسام حسابي">
@@ -2073,6 +2073,7 @@ async function viewAccount(initialTab = 'mine') {
     <button type="button" data-tab="favs" class="${tab === 'favs' ? 'on' : ''}">${ico('heart')}<span>المفضلة</span><b>${S.favs.size}</b></button>
     <button type="button" data-tab="inbox" class="${tab === 'inbox' ? 'on' : ''}">${ico('msg')}<span>الرسائل</span>${S.unread ? `<b class="bdg">${S.unread}</b>` : ''}</button>
     <button type="button" data-tab="profile" class="${tab === 'profile' ? 'on' : ''}">${ico('user')}<span>الملف الشخصي</span></button>
+    <button type="button" data-tab="support" class="${tab === 'support' ? 'on' : ''}">${ico('shield')}<span>الدعم الفني</span></button>
   </nav>`;
   const draw = async () => {
     $('#view').innerHTML = `<div class="page account-page"><div class="wrap">
@@ -2139,6 +2140,49 @@ async function viewAccount(initialTab = 'mine') {
         tb.innerHTML = `<div class="account-section-head"><div><h2>المفضلة</h2><p>${all.length} إعلان محفوظ عندك</p></div></div>
           <div class="grid account-favs ${S.layout === 'list' ? 'list' : S.layout === 'medium' ? 'medium' : ''}">${all.map(card).join('') || empty('لا توجد عناصر في المفضلة', 'اضغط على القلب في أي إعلان لحفظه هنا.')}</div>`;
         reveal(tb);
+      } else if (tab === 'support') {
+        tb.innerHTML = `<div class="account-section-head"><div><h2>الدعم الفني</h2><p>واجهتك مشكلة أو عندك ملاحظة؟ اكتب لنا وسنراجع رسالتك.</p></div></div>
+        <form class="box profile-card support-card" id="supportForm" novalidate>
+          <h3>${ico('shield')}رسالة للدعم الفني</h3>
+          <div class="fg">
+            <div class="f full"><label for="supportSubject">عنوان الرسالة</label><input class="in" id="supportSubject" required minlength="3" maxlength="120" autocomplete="off" placeholder="مثال: مشكلة في نشر إعلان"></div>
+            <div class="f full"><label for="supportBody">رسالتك</label><textarea class="in support-text" id="supportBody" required minlength="3" maxlength="2000" rows="6" placeholder="اشرح المشكلة أو ما تريد قوله بالتفصيل…"></textarea><small class="support-count" id="supportCount">0 / 2000</small></div>
+            <p class="support-status full" id="supportStatus" role="status" aria-live="polite"></p>
+            <button class="btn btn-p full" id="supportSend" type="submit">إرسال للدعم الفني</button>
+          </div>
+        </form>
+        <section class="box profile-card support-history" aria-label="رسائلي السابقة للدعم"><h3>${ico('msg')}رسائلي السابقة</h3><div id="supportHistory">جارٍ تحميل رسائلك…</div></section>`;
+        const statusEl = $('#supportStatus'), sendBtn = $('#supportSend'), bodyEl = $('#supportBody');
+        const setStatus = (msg, ok) => { statusEl.textContent = msg; statusEl.className = 'support-status full ' + (ok ? 'ok' : 'bad'); };
+        bodyEl.oninput = () => { $('#supportCount').textContent = bodyEl.value.length + ' / 2000'; };
+        const loadHistory = async () => {
+          const box = $('#supportHistory');
+          const { data, error } = await sb.from('support_messages')
+            .select('subject,body,status,created_at').eq('user_id', S.user.id)
+            .order('created_at', { ascending: false }).limit(20);
+          if (error) { box.innerHTML = '<p>لا توجد رسائل سابقة ظاهرة الآن.</p>'; return; }
+          if (!data || !data.length) { box.innerHTML = '<p>ما أرسلت رسائل للدعم قبل كده.</p>'; return; }
+          const label = st => st === 'answered' ? 'تم الرد' : st === 'closed' ? 'مغلقة' : 'قيد المراجعة';
+          box.innerHTML = data.map(m => `<article class="support-item"><div><b>${esc(m.subject)}</b><span class="support-chip">${label(m.status)}</span></div><p>${esc(m.body)}</p><small>${esc(when(m.created_at))}</small></article>`).join('');
+        };
+        loadHistory();
+        $('#supportForm').onsubmit = async e => {
+          e.preventDefault();
+          const subject = $('#supportSubject').value.trim(), body = bodyEl.value.trim();
+          if (subject.length < 3 || subject.length > 120) return setStatus('اكتب عنواناً واضحاً من 3 إلى 120 حرفاً.', false);
+          if (body.length < 3 || body.length > 2000) return setStatus('اكتب رسالتك من 3 إلى 2000 حرف.', false);
+          sendBtn.disabled = true; sendBtn.textContent = 'جارٍ الإرسال…'; setStatus('', true);
+          const { error } = await sb.from('support_messages').insert({ user_id: S.user.id, email: S.user.email || null, subject, body });
+          sendBtn.disabled = false; sendBtn.textContent = 'إرسال للدعم الفني';
+          if (error) {
+            const missing = /support_messages|schema cache|does not exist|relation/i.test(error.message || '');
+            return setStatus(missing ? 'خدمة الدعم غير مفعّلة بعد في قاعدة البيانات. شغّل SQL الدعم الفني أولاً ثم جرّب تاني.' : 'ما اترسلت الرسالة. جرّب تاني بعد شوية.', false);
+          }
+          $('#supportSubject').value = ''; bodyEl.value = ''; $('#supportCount').textContent = '0 / 2000';
+          setStatus('تم إرسال رسالتك للدعم الفني بنجاح ✅ شكراً لتواصلك مع مباشر.', true);
+          toast('تم إرسال رسالتك للدعم الفني');
+          loadHistory();
+        };
       } else if (tab === 'profile') {
         const { data: pr } = await sb.from('profiles').select('full_name,phone').eq('id', S.user.id).single();
         tb.innerHTML = `<div class="account-section-head"><div><h2>الملف الشخصي</h2><p>بياناتك التي تظهر عند التواصل، وإعدادات أمان حسابك.</p></div></div>
