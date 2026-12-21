@@ -802,6 +802,8 @@ function captchaOptions() {
   return { captchaToken: turnstileToken };
 }
 const googleMark = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.1 3.7-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5L1.3 17.3C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4L1.3 6.7C.5 8.3 0 10.1 0 12s.5 3.7 1.3 5.3l3.9-2.9z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.7l3.9 2.9c.9-2.8 3.6-4.9 6.8-4.9z"/></svg>`;
+// إخفاء مؤقت لزر Facebook لحدي اكتمال توثيق Meta؛ غيّرها true لإرجاعه
+const SHOW_FACEBOOK_LOGIN = false;
 const facebookMark = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M16.8 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.6-.1-1.4-.2-2.2-.2-2.2 0-3.7 1.3-3.7 3.8V11H11v3h2.8v7h3z"/></svg>`;
 async function oauthLogin(provider) {
   const err = $('#amErr');
@@ -824,7 +826,7 @@ function openAuth(mode = 'login', cb) {
   $('#amT').textContent = reg ? 'إنشاء حساب' : rst ? 'استعادة كلمة المرور' : 'تسجيل الدخول';
   const amSub = $('#amSub'); if (amSub) amSub.textContent = reg ? 'أنشئ حسابك وتواصل مع المالك مباشرة' : rst ? 'سنرسل لك رابطاً آمناً لتعيين كلمة مرور جديدة' : 'أهلاً بعودتك إلى مباشر';
   $('#authForm').innerHTML = `
-    ${rst ? '' : `<div class="social-auth"><button type="button" class="social-btn google" data-oauth="google">${googleMark}<span>المتابعة بـ Google</span></button><button type="button" class="social-btn facebook" data-oauth="facebook">${facebookMark}<span>المتابعة بـ Facebook</span></button></div><div class="auth-divider"><span>أو بالبريد الإلكتروني</span></div>`}
+    ${rst ? '' : `<div class="social-auth"><button type="button" class="social-btn google" data-oauth="google">${googleMark}<span>المتابعة بـ Google</span></button>${SHOW_FACEBOOK_LOGIN ? `<button type="button" class="social-btn facebook" data-oauth="facebook">${facebookMark}<span>المتابعة بـ Facebook</span></button>` : ''}</div><div class="auth-divider"><span>أو بالبريد الإلكتروني</span></div>`}
     ${reg ? `<div class="f"><label for="fn">الاسم الكامل</label><input class="in" id="fn" required autocomplete="name" placeholder="اسمك الكامل"></div>` : ''}
     <div class="f"><label for="em">البريد الإلكتروني</label><input class="in" id="em" type="email" required autocomplete="email" dir="ltr" placeholder="name@example.com"></div>
     ${reg ? phoneFieldHTML('ph', '', 'رقم الهاتف — يظهر للمشتري المسجّل فقط') : ''}
