@@ -338,6 +338,7 @@ function errMsg(e) {
   if (/own_listing/i.test(m)) return 'هذا إعلانك';
   if (/admin_account_cannot_delete/i.test(m)) return 'لا يمكن طلب حذف حساب الإدارة من الموقع';
   if (/deletion_request_not_found/i.test(m)) return 'لا يوجد طلب حذف قيد المعالجة';
+  if (/account_deletion_grace_expired/i.test(m)) return 'انتهت مهلة الـ3 أيام، وحسابك في طريقه للحذف النهائي';
   if (/account_deletion_pending/i.test(m)) return 'حسابك قيد الحذف ولا يمكن استعماله حالياً';
   if (/maximum allowed size|too large|mime type/i.test(m)) return 'الصورة غير مقبولة: حجمها كبير أو نوعها غير مسموح';
   if (/listing_rate_limit/i.test(m)) return 'وصلت لحد نشر الإعلانات المسموح، انتظر قليلاً ثم حاول مرة أخرى';
@@ -2177,7 +2178,7 @@ async function viewAccount(initialTab = 'mine') {
         };
         const privacyBox = document.createElement('section');
         privacyBox.className = 'box danger-zone profile-privacy';
-        privacyBox.innerHTML = '<h2>الخصوصية وحذف الحساب</h2><p>راجع <a href="#/privacy">سياسة الخصوصية</a>. طلب الحذف يخفي إعلاناتك ويوقف الحساب فوراً، ثم تراجع الإدارة الطلب وتكمل حذف حساب الدخول والبيانات الشخصية. قد تبقى سجلات محدودة للبلاغات والتدقيق والنسخ الاحتياطية لفترة حماية ثم تُحذف أو تُجهّل.</p><div id="deletionState">جارٍ فحص حالة طلب الحذف…</div>';
+        privacyBox.innerHTML = '<h2>الخصوصية وحذف الحساب</h2><p>راجع <a href="#/privacy">سياسة الخصوصية</a>. طلب الحذف يخفي إعلاناتك ويوقف الحساب فوراً، ويُحذف نهائياً بعد 3 أيام. لو سجلت دخولاً قبل انتهاء الـ3 أيام يتلغي الحذف ويرجع حسابك وإعلاناتك. قد تبقى سجلات محدودة للبلاغات والتدقيق والنسخ الاحتياطية لفترة حماية ثم تُحذف أو تُجهّل.</p><div id="deletionState">جارٍ فحص حالة طلب الحذف…</div>';
         tb.append(privacyBox);
         const deletionState = $('#deletionState', privacyBox);
         try {
@@ -2185,7 +2186,7 @@ async function viewAccount(initialTab = 'mine') {
           if (req.error) throw req.error;
           const pending = req.data && req.data.status === 'pending' ? req.data : null;
           if (pending) {
-            deletionState.innerHTML = `<p class="warn"><b>طلب حذف حسابك قيد المعالجة منذ ${esc(when(pending.requested_at))}.</b> إعلاناتك مخفية والحساب موقوف إلى أن يكتمل الحذف أو تلغي الطلب.</p><button type="button" class="btn btn-o" id="cancelDeletion">إلغاء طلب الحذف واستعادة الحساب</button>`;
+            deletionState.innerHTML = `<p class="warn"><b>طلب حذف حسابك قيد المعالجة منذ ${esc(when(pending.requested_at))}.</b> إعلاناتك مخفية والحساب موقوف. الحذف النهائي بعد 3 أيام من الطلب${pending.expires_at ? ' (' + esc(when(pending.expires_at)) + ')' : ''}، وتسجيل الدخول قبلها يلغي الحذف.</p><button type="button" class="btn btn-o" id="cancelDeletion">إلغاء طلب الحذف واستعادة الحساب</button>`;
             $('#cancelDeletion').onclick = async () => {
               if (!confirm('إلغاء طلب الحذف واستعادة الحساب وإعلاناتك التي أُخفيت بسبب الطلب؟')) return;
               const r = await sb.rpc('cancel_account_deletion');
@@ -2197,11 +2198,11 @@ async function viewAccount(initialTab = 'mine') {
             $('#deletionForm').onsubmit = async e => {
               e.preventDefault();
               if ($('#deletionConfirm').value.trim() !== 'حذف حسابي') return toast('اكتب «حذف حسابي» للتأكيد', true);
-              if (!confirm('سيُخفى حسابك وإعلاناتك فوراً وسيُسجّل خروجك. هل تريد المتابعة؟')) return;
+              if (!confirm('سيُخفى حسابك وإعلاناتك فوراً وسيُسجّل خروجك، ويُحذف نهائياً بعد 3 أيام. لو سجلت دخولاً قبلها يتلغي الحذف. هل تريد المتابعة؟')) return;
               const r = await sb.rpc('request_account_deletion', { p_reason: $('#deletionReason').value.trim() || null });
               if (r.error) return toast(errMsg(r.error), true);
               await sb.auth.signOut();
-              toast('تم استلام طلب حذف الحساب وإخفاء إعلاناتك');
+              toast('تم استلام طلب الحذف. الحذف النهائي بعد 3 أيام، وتسجيل الدخول قبلها يلغيه');
               location.hash = '#/';
             };
           }
@@ -3228,7 +3229,19 @@ setTimeout(hideLoader, 2800);
       if (ev === 'PASSWORD_RECOVERY') { passwordRecoveryEvent = true; return; }
       if (ev !== 'SIGNED_IN' && ev !== 'SIGNED_OUT') return;
       if ((session?.user?.id || null) === (S.user?.id || null)) return;
-      setTimeout(async () => { await refresh(); IS_HOME ? route() : viewDetail(); }, 0);
+      setTimeout(async () => {
+        if (ev === 'SIGNED_IN' && session?.user) {
+          try {
+            const req = await sb.rpc('my_account_deletion_request');
+            if (!req.error && req.data && req.data.status === 'pending') {
+              const c = await sb.rpc('cancel_account_deletion');
+              if (!c.error) toast('تم إلغاء حذف حسابك، أهلاً بعودتك');
+              else if (/grace_expired/i.test(c.error.message || '')) { await sb.auth.signOut(); toast('انتهت مهلة الـ3 أيام، وحسابك في طريقه للحذف النهائي', true); }
+            }
+          } catch { }
+        }
+        await refresh(); IS_HOME ? route() : viewDetail();
+      }, 0);
     });
     await refresh();
   }
