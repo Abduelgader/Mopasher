@@ -4253,3 +4253,98 @@ body.app-ready #view{animation:pageIn .42s var(--ease) both}
   .card .closed-line{font-size:.66rem!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;flex:1 1 auto!important;min-width:0!important}
   .grid.list .closed-line{display:none!important}
 }
+
+/* ============================================================
+   FINAL v10 — approved complete edit.
+   Car placeholder photo, preview bottom-left corner (large/medium
+   phone), sold stamp, button font fit, compact browse/login/footer.
+   Strip preview position unchanged from v9. Columns preserved.
+   ============================================================ */
+/* Car placeholder photo (ivory artwork): fill calmly, no distortion */
+.media-placeholder.is-photo{background:#E9E3D7!important}
+.media-placeholder.is-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.media-placeholder.is-photo.is-compact img{position:absolute;inset:0}
+.grid.list .thumb .media-placeholder.is-photo img{object-fit:cover}
+
+/* Currency: normal baseline, clear spacing after long numbers */
+.price-value{display:inline-flex;align-items:baseline;gap:.32em;white-space:nowrap}
+.price-value .price-cur{font-size:.72em;font-weight:800;letter-spacing:0;vertical-align:baseline}
+
+/* Sold/rented: small red stamp on the photo, not a big banner */
+.card .thumb .closed-badge,.expand-gal .closed-badge,.gal .main .closed-badge{
+  top:38px!important;bottom:auto!important;left:8px!important;right:auto!important;
+  transform:rotate(-7deg)!important;z-index:7!important;
+  padding:2px 8px!important;border-radius:6px!important;
+  background:rgba(180,35,24,.92)!important;color:#fff!important;
+  border:1.5px dashed rgba(255,255,255,.85)!important;outline:1.5px solid rgba(180,35,24,.92);
+  font-size:.62rem!important;font-weight:900!important;letter-spacing:.02em;
+  box-shadow:0 6px 14px -8px rgba(0,0,0,.55)!important;pointer-events:none;
+}
+.card .thumb .closed-badge svg,.expand-gal .closed-badge svg,.gal .main .closed-badge svg{width:10px!important;height:10px!important}
+.grid.list .thumb .closed-badge{top:34px!important;left:6px!important;font-size:.56rem!important;padding:1px 6px!important}
+/* Sold strip cards keep title/price/specs readable, only muted */
+.card.is-closed .cb{opacity:.78}
+.card.is-closed .thumb img,.card.is-closed .media-placeholder{filter:saturate(.82)}
+
+/* Buttons: text always fits inside its button, site-wide */
+.btn,.btn-s,.chip,.layout-seg button,.social-btn,.account-li-actions .btn{
+  line-height:1.25!important;white-space:normal;text-align:center;overflow-wrap:break-word;
+}
+.account-li-actions .btn{font-size:.76rem!important;min-height:36px!important;padding:6px 9px!important;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.account-li-actions .btn .ic{width:14px!important;height:14px!important;flex:none}
+
+@media (max-width:900px){
+  /* Preview large/medium: bottom-left corner of the listing,
+     icon only, clear of the stars; strip keeps v9 position. */
+  .card--grid .card-foot,.card--medium .card-foot{
+    position:relative!important;padding-inline-end:0!important;padding-left:30px!important;
+  }
+  .card--grid .card-foot .hover-cta--inline,.card--medium .card-foot .hover-cta--inline{
+    position:absolute!important;left:0!important;bottom:0!important;top:auto!important;
+    width:24px!important;height:24px!important;min-height:24px!important;z-index:3!important;
+    background:rgba(3,47,43,.88)!important;color:#FFF8EC!important;
+    box-shadow:0 6px 14px -8px rgba(3,47,43,.8)!important;
+  }
+  /* Inner card text: smaller, side by side, nothing overlapping */
+  .card--grid .cb{gap:3px!important}
+  .card--grid .cb h3{font-size:.92rem!important;line-height:1.35!important}
+  .card--grid .loc{font-size:.72rem!important}
+  .card--grid .price{font-size:1rem!important}
+  .card--medium .cb h3{font-size:.76rem!important}
+  .card--medium .loc{font-size:.64rem!important}
+  .grid.list .list-title{font-size:.76rem!important}
+  .grid.list .closed-line{display:inline-flex!important;font-size:.6rem!important;color:#B42318!important;font-weight:800}
+  .grid.list .list-bottom .price{font-size:.8rem!important}
+
+  /* Floating pill: smaller, above bottom nav, JS hides it at footer */
+  #fab{height:30px!important;min-height:30px!important;padding:0 9px!important;font-size:.68rem!important;opacity:.92!important}
+  #fab .ic{width:13px!important;height:13px!important}
+
+  /* Browse pages: compact hero/controls, count shown once (toolbar) */
+  .browse-hero{padding:14px 16px!important;border-radius:22px!important;margin-bottom:12px!important;gap:8px!important}
+  .browse-hero h1{font-size:1.35rem!important;margin-top:6px!important}
+  .browse-hero .sub{font-size:.8rem!important;line-height:1.55!important;margin-top:3px!important}
+  .browse-eyebrow{font-size:.68rem!important;padding:3px 9px!important}
+  .browse-hero-stat{display:none!important}
+  .browse-page .bar{gap:6px!important;padding:8px!important}
+  .browse-page .chips{margin:8px 0!important;padding-bottom:2px!important}
+
+  /* Login sheet: less empty space, Turnstile aligned to the form */
+  .auth-modal .auth-mc{padding:16px 16px calc(14px + env(safe-area-inset-bottom))!important}
+  .auth-mc .social-btn{min-height:44px!important;font-size:.88rem!important;justify-content:center!important;gap:10px!important}
+  .auth-mc .turnstile-box{width:100%!important;display:flex!important;justify-content:center!important;min-height:65px!important;margin:2px 0 6px!important;transform:none!important}
+  .auth-mc .f{margin-bottom:9px!important}
+  .auth-mc .in{font-size:16px!important}
+  .auth-mc .in::placeholder{color:#9AA8A3!important;opacity:1}
+  .auth-mc #forgot{min-height:38px!important;font-size:.84rem!important}
+
+  /* Footer: less dark empty space above the bottom nav */
+  .foot{padding-top:26px!important;padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
+  .foot small{padding-top:12px!important}
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+}
+@media (max-width:360px){
+  .card--grid .card-foot,.card--medium .card-foot{padding-left:27px!important}
+  .card--grid .card-foot .hover-cta--inline,.card--medium .card-foot .hover-cta--inline{width:22px!important;height:22px!important;min-height:22px!important}
+  .browse-hero h1{font-size:1.22rem!important}
+}
