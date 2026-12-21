@@ -4348,3 +4348,45 @@ body.app-ready #view{animation:pageIn .42s var(--ease) both}
   .card--grid .card-foot .hover-cta--inline,.card--medium .card-foot .hover-cta--inline{width:22px!important;height:22px!important;min-height:22px!important}
   .browse-hero h1{font-size:1.22rem!important}
 }
+
+/* ============================================================
+   FINAL v11 — strip (list) phone only.
+   Specs smaller/clearer with no overlap; tiny views eye in the
+   photo's physical bottom-right corner. Large/medium/desktop
+   untouched; strip preview/star position unchanged from v9/v10.
+   ============================================================ */
+@media (max-width:900px){
+  .grid.list .list-middle{gap:2px!important}
+  .grid.list .list-specs{
+    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+    gap:0!important;min-width:0!important;max-width:100%!important;
+    overflow:hidden!important;font-size:.56rem!important;line-height:1.35!important;
+    letter-spacing:0!important;
+  }
+  .grid.list .list-specs span{
+    flex:none!important;white-space:nowrap!important;min-width:0!important;
+  }
+  .grid.list .list-specs span+span::before{
+    content:"·"!important;margin-inline:4px!important;opacity:.55!important;
+  }
+  .grid.list .list-specs span:nth-child(n+4){display:none!important}
+  .grid.list .thumb .views-badge{
+    display:inline-flex!important;align-items:center!important;gap:2px!important;
+    right:4px!important;left:auto!important;bottom:4px!important;top:auto!important;
+    transform:none!important;z-index:6!important;
+    font-size:.46rem!important;line-height:1.1!important;font-weight:700!important;
+    padding:1px 3px!important;border-radius:999px!important;
+    background:rgba(3,47,43,.5)!important;color:#FFF8EC!important;
+    pointer-events:none!important;
+  }
+  .grid.list .thumb .views-badge .ic{
+    display:inline-block!important;width:8px!important;height:8px!important;flex:none!important;
+  }
+  .grid.list .thumb .photo-dots{bottom:5px!important}
+}
+@media (max-width:360px){
+  .grid.list .list-specs{font-size:.53rem!important}
+  .grid.list .list-specs span+span::before{margin-inline:3px!important}
+  .grid.list .thumb .views-badge{right:3px!important;bottom:3px!important;font-size:.44rem!important;padding:1px 3px!important}
+  .grid.list .thumb .views-badge .ic{width:7px!important;height:7px!important}
+}
